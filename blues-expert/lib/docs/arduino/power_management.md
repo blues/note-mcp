@@ -42,6 +42,7 @@ Notecard notecard;
 struct
 {
     int cycles;
+    bool configured; // true once hub.set succeeds
 } globalState;
 const char globalSegmentID[] = "GLOB";
 
@@ -99,7 +100,7 @@ void setup()
         NotePayloadFree(&payload);
     }
 
-    // If this is our first time through, initialize the Notecard and state
+    // If this is our first time through, initialize the state
     if (!retrieved)
     {
 
@@ -107,8 +108,13 @@ void setup()
         memset(&globalState, 0, sizeof(globalState));
         memset(&tempSensorState, 0, sizeof(tempSensorState));
         memset(&voltSensorState, 0, sizeof(voltSensorState));
+    }
 
-        // Initialize the Notecard
+    // Initialize the Notecard until hub.set succeeds. The flag is saved with
+    // the state, so a failed attempt is retried with a new request on the next
+    // wake instead of being skipped.
+    if (!globalState.configured)
+    {
         J *req = notecard.newRequest("hub.set");
         if (myProductID[0])
         {
@@ -116,7 +122,7 @@ void setup()
         }
         JAddStringToObject(req, "mode", "periodic");
         JAddNumberToObject(req, "outbound", notehubUploadPeriodMins);
-        notecard.sendRequestWithRetry(req, 5); // 5 seconds
+        globalState.configured = notecard.sendRequest(req);
 
         // Because many devs will be using oscilloscopes or joulescopes to
         // closely examine power consumption, it can be helpful during
@@ -148,24 +154,26 @@ void loop()
     // we're just retrieving the internal surface temperature of the Notecard.
     double currentTemperature = 0.0;
     J *rsp = notecard.requestAndResponse(notecard.newRequest("card.temp"));
-    if (rsp != NULL)
+    bool haveTemperature = !notecard.responseError(rsp);
+    if (haveTemperature)
     {
         currentTemperature = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
         tempSensorState.measurements++;
     }
+    notecard.deleteResponse(rsp);
 
     // Simulation of a device taking a measurement of a voltage sensor. Because
     // we don't have an actual external hardware sensor in this example, we're
     // just retrieving the battery voltage being supplied to the Notecard.
     double currentVoltage = 0.0;
     rsp = notecard.requestAndResponse(notecard.newRequest("card.voltage"));
-    if (rsp != NULL)
+    bool haveVoltage = !notecard.responseError(rsp);
+    if (haveVoltage)
     {
         currentVoltage = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
         voltSensorState.measurements++;
     }
+    notecard.deleteResponse(rsp);
 
     // Add a note to the Notecard containing the sensor readings
     J *req = notecard.newRequest("note.add");
@@ -176,9 +184,15 @@ void loop()
         if (body != NULL)
         {
             JAddNumberToObject(body, "cycles", globalState.cycles);
-            JAddNumberToObject(body, "temperature", currentTemperature);
+            if (haveTemperature)
+            {
+                JAddNumberToObject(body, "temperature", currentTemperature);
+            }
             JAddNumberToObject(body, "temperature_measurements", tempSensorState.measurements);
-            JAddNumberToObject(body, "voltage", currentVoltage);
+            if (haveVoltage)
+            {
+                JAddNumberToObject(body, "voltage", currentVoltage);
+            }
             JAddNumberToObject(body, "voltage_measurements", voltSensorState.measurements);
         }
         notecard.sendRequest(req);

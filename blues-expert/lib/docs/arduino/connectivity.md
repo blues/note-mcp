@@ -17,13 +17,15 @@ JAddStringToObject(req, "product", myProductID);
 JAddStringToObject(req, "mode", "periodic");
 JAddNumberToObject(req, "outbound", 60); // upload pending Notes at most every 60 minutes
 JAddNumberToObject(req, "inbound", 240); // check for inbound Notes at most every 240 minutes
-notecard.sendRequestWithRetry(req, 5);
+if (!notecard.sendRequest(req)) {
+    // Not confirmed: retry with a new request (the send freed this one)
+    // before relying on the ProductUID or sync settings.
+}
 ```
 
 ALWAYS:
 
 - start development in `continuous` mode for easy debugging, and leave a comment telling the user to switch to `periodic` for their production power profile.
-- use `sendRequestWithRetry()` for the first `hub.set` on cold boot to absorb the hardware race condition (see the `index` document).
 
 ## Understanding `outbound` and `inbound`
 

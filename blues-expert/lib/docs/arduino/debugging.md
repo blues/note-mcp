@@ -39,14 +39,17 @@ ALWAYS:
 
 ## Logging From Your Own Code
 
-Use the Notecard's debug logging helpers so your application logs travel on the same stream as the Notecard's:
+Write your application's own log lines to the same serial port you passed to `setDebugOutputStream()`, so they interleave with the Notecard traffic. Do not use `notecard.logDebug()` or `notecard.logDebugf()`: they are deprecated, and reserved for the library's own logging.
 
 ```cpp
-notecard.logDebug("Sensor initialised\n");                 // fixed string
-notecard.logDebugf("temperature=%.2f C\n", temperature);   // printf-style formatting
-```
+Serial.println("Sensor initialised");
 
-Prefer `logDebugf()` when you need formatted values — unlike Arduino's `Serial.println()`, it accepts printf-style format specifiers. These helpers are no-ops when no debug stream is configured, so they are safe to leave in place.
+// print()/println() don't take printf-style format specifiers; print each
+// part, with the number of decimal places as the second argument.
+Serial.print("temperature=");
+Serial.print(temperature, 2);
+Serial.println(" C");
+```
 
 ## Watching a Sync Complete
 

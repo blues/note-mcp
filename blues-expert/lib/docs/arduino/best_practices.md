@@ -88,6 +88,44 @@ You will need to know the following before starting:
 
 Notecard notecard;
 
+// Send hub.set, and return whether Notecard confirmed it.
+static bool configureNotecard()
+{
+    // "newRequest()" uses the bundled "J" json package to allocate a "req",
+    // which is a JSON object for the request to which we will then add Request
+    // arguments.  The function allocates a "req" request structure using
+    // malloc() and initializes its "req" field with the type of request.
+    J *req = notecard.newRequest("hub.set");
+
+    // This command (required) causes the data to be delivered to the Project
+    // on notehub.io that has claimed this Product ID (see above).
+    if (myProductID[0])
+    {
+        JAddStringToObject(req, "product", myProductID);
+    }
+
+    // This command determines how often the Notecard connects to the service.
+    // If "continuous", the Notecard immediately establishes a session with the
+    // service at notehub.io, and keeps it active continuously. Due to the power
+    // requirements of a continuous connection, a battery powered device would
+    // instead only sample its sensors occasionally, and would only upload to
+    // the service on a "periodic" basis.
+    JAddStringToObject(req, "mode", "continuous");
+
+    // Issue the request, telling the Notecard how and how often to access the
+    // service.
+    // This results in a JSON message to Notecard formatted like:
+    //     {
+    //       "req"     : "hub.set",
+    //       "product" : myProductID,
+    //       "mode"    : "continuous"
+    //     }
+    // Note that `notecard.sendRequest()` always frees the request data
+    // structure, and it returns "true" if success or "false" if there is any
+    // failure.
+    return notecard.sendRequest(req);
+}
+
 // One-time Arduino initialization
 void setup()
 {
@@ -120,42 +158,12 @@ void setup()
     notecard.begin();
 #endif
 
-    // "newRequest()" uses the bundled "J" json package to allocate a "req",
-    // which is a JSON object for the request to which we will then add Request
-    // arguments.  The function allocates a "req" request structure using
-    // malloc() and initializes its "req" field with the type of request.
-    J *req = notecard.newRequest("hub.set");
-
-    // This command (required) causes the data to be delivered to the Project
-    // on notehub.io that has claimed this Product ID (see above).
-    if (myProductID[0])
+    // Configure Notecard before sampling anything. Until Notecard confirms the
+    // configuration, try again with a new request.
+    while (!configureNotecard())
     {
-        JAddStringToObject(req, "product", myProductID);
+        delay(1000);
     }
-
-    // This command determines how often the Notecard connects to the service.
-    // If "continuous", the Notecard immediately establishes a session with the
-    // service at notehub.io, and keeps it active continuously. Due to the power
-    // requirements of a continuous connection, a battery powered device would
-    // instead only sample its sensors occasionally, and would only upload to
-    // the service on a "periodic" basis.
-    JAddStringToObject(req, "mode", "continuous");
-
-    // Issue the request, telling the Notecard how and how often to access the
-    // service.
-    // This results in a JSON message to Notecard formatted like:
-    //     {
-    //       "req"     : "service.set",
-    //       "product" : myProductID,
-    //       "mode"    : "continuous"
-    //     }
-    // Note that `notecard.sendRequestWithRetry()` always frees the request data
-    // structure, and it returns "true" if success or "false" if there is any
-    // failure. It is important to use `sendRequestWithRetry()` on the first
-    // message from the MCU to the Notecard, because there will always be a
-    // hardware race condition on cold boot and the Notecard must be ready to
-    // receive and process the message.
-    notecard.sendRequestWithRetry(req, 5); // 5 seconds
 }
 
 // In the Arduino main loop which is called repeatedly, add outbound data every
@@ -178,27 +186,28 @@ void loop()
     // `requestAndResponse()` to indicate that we would like to examine the
     // response of the transaction.  This method takes a JSON data structure,
     // "request" as input, then processes it and returns a JSON data structure,
-    // "response", with the response. Note that because the Notecard library
-    // uses malloc(), developers must always check for `NULL` to ensure that
-    // there was enough memory available on the microcontroller to satisfy the
-    // allocation request.
+    // "response", with the response. Check it with `responseError()`, which
+    // is true for a Notecard error and for `NULL` (the library uses malloc(),
+    // which can fail), and leave a failed reading out rather than sending 0.
     double temperature = 0;
     J *rsp = notecard.requestAndResponse(notecard.newRequest("card.temp"));
-    if (rsp != NULL)
+    bool haveTemperature = !notecard.responseError(rsp);
+    if (haveTemperature)
     {
         temperature = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
     }
+    notecard.deleteResponse(rsp);
 
     // Do the same to retrieve the voltage that is detected by the Notecard on
     // its `V+` pin.
     double voltage = 0;
     rsp = notecard.requestAndResponse(notecard.newRequest("card.voltage"));
-    if (rsp != NULL)
+    bool haveVoltage = !notecard.responseError(rsp);
+    if (haveVoltage)
     {
         voltage = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
     }
+    notecard.deleteResponse(rsp);
 
     // Enqueue the measurement to the Notecard for transmission to the Notehub,
     // adding the "sync" flag for demonstration purposes to upload the data
@@ -211,8 +220,14 @@ void loop()
         J *body = JAddObjectToObject(req, "body");
         if (body != NULL)
         {
-            JAddNumberToObject(body, "temp", temperature);
-            JAddNumberToObject(body, "voltage", voltage);
+            if (haveTemperature)
+            {
+                JAddNumberToObject(body, "temp", temperature);
+            }
+            if (haveVoltage)
+            {
+                JAddNumberToObject(body, "voltage", voltage);
+            }
             JAddNumberToObject(body, "count", eventCounter);
         }
         notecard.sendRequest(req);
@@ -247,7 +262,7 @@ The Notecard always returns a response to a `req`-style request. Firmware MUST c
 J *rsp = notecard.requestAndResponse(notecard.newRequest("card.temp"));
 if (notecard.responseError(rsp)) {
     // The request failed, or the Notecard reported an "err" field.
-    notecard.logDebug("card.temp request failed\n");
+    Serial.println("card.temp request failed");
 } else {
     double temperature = JGetNumber(rsp, "value");
     // ... use the value ...
@@ -261,7 +276,7 @@ ALWAYS:
 - call `notecard.deleteResponse(rsp)` for every response obtained via `requestAndResponse()`, on both the success and error paths. Skipping this leaks memory on the host.
 - guard against `NULL` before dereferencing any `J *` returned by `newRequest()`, `requestAndResponse()`, or `JAddObjectToObject()`. `note-arduino` allocates with `malloc()`, which can fail on low-memory hosts.
 
-For requests that must succeed, use the retrying variants instead of the plain calls: `sendRequestWithRetry(req, timeoutSeconds)` when you do not need the response, and `requestAndResponseWithRetry(req, timeoutSeconds)` when you do. Both retry until the request succeeds or the timeout lapses, and both delete the request object for you. This is especially important for the first request on cold boot (see the [Code Layout](#code-layout) guidance in the `index` document) and for any request the application cannot proceed without.
+For requests that must succeed, use the retrying variants instead of the plain calls: `sendRequestWithRetry(req, timeoutSeconds)` when you do not need the response, and `requestAndResponseWithRetry(req, timeoutSeconds)` when you do. Both keep retrying I/O failures until the request gets through or the timeout lapses, and both delete the request object for you. The plain calls already retry I/O errors a few times, so the first request on cold boot does not need a retrying variant by default. They do not retry a failure to reset the Notecard interface, which the first transaction after boot does first: that call returns an `{io}` error at once. So check the return value of `sendRequest()` for startup configuration the application cannot run without, such as `hub.set`, and retry it or send it with `sendRequestWithRetry()`.
 
 Use the `firmware_best_practices` tool with the `debugging` document type for guidance on capturing the request/response traffic when a response check fails.
 
