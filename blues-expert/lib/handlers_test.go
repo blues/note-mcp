@@ -1,0 +1,102 @@
+package lib
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestReadBestPracticesDocCombinesSDKAndCommon(t *testing.T) {
+	content, ok := readBestPracticesDoc("zephyr", "connectivity")
+	if !ok {
+		t.Fatal("expected zephyr connectivity documentation")
+	}
+	sdkIdx := strings.Index(content, "# Zephyr Notecard Connectivity")
+	commonIdx := strings.Index(content, "# Notecard Connectivity (note-c)")
+	if sdkIdx < 0 || commonIdx < 0 {
+		t.Fatalf("expected both the zephyr and common sections, got sdk=%d common=%d", sdkIdx, commonIdx)
+	}
+	if sdkIdx > commonIdx {
+		t.Error("expected the zephyr section before the common section")
+	}
+}
+
+func TestReadBestPracticesDocFallsBackToCommon(t *testing.T) {
+	content, ok := readBestPracticesDoc("zephyr", "templates")
+	if !ok {
+		t.Fatal("expected zephyr templates documentation from docs/common")
+	}
+	if !strings.HasPrefix(content, "# Note Templates") {
+		t.Errorf("expected the common templates document, got %q", content[:min(len(content), 40)])
+	}
+}
+
+func TestReadBestPracticesDocArduinoIgnoresCommon(t *testing.T) {
+	content, ok := readBestPracticesDoc("arduino", "connectivity")
+	if !ok {
+		t.Fatal("expected arduino connectivity documentation")
+	}
+	if strings.Contains(content, "(note-c)") {
+		t.Error("arduino documentation should not include the common note-c sections")
+	}
+}
+
+func TestReadBestPracticesDocRejectsUnknownAndPaths(t *testing.T) {
+	for _, tc := range []struct{ sdk, docType string }{
+		{"zephyr", "nonexistent"},
+		{"python", "templates"},
+		{"zephyr", "../arduino/templates"},
+		{"../docs/arduino", "templates"},
+	} {
+		if _, ok := readBestPracticesDoc(tc.sdk, tc.docType); ok {
+			t.Errorf("expected no documentation for sdk=%q docType=%q", tc.sdk, tc.docType)
+		}
+	}
+}
+
+func TestBestPracticesDocTypes(t *testing.T) {
+	zephyr := bestPracticesDocTypes("zephyr")
+	for _, want := range []string{"best_practices", "connectivity", "debugging", "power_management", "templates"} {
+		if !slices.Contains(zephyr, want) {
+			t.Errorf("zephyr document types %v missing %q", zephyr, want)
+		}
+	}
+	if slices.Contains(zephyr, "index") {
+		t.Error("index should not be listed as a document type")
+	}
+	if python := bestPracticesDocTypes("python"); slices.Contains(python, "templates") {
+		t.Errorf("python should not get common document types, got %v", python)
+	}
+}
+
+func TestEveryZephyrWorkflowDocTypeResolves(t *testing.T) {
+	index, err := docs.ReadFile("docs/zephyr/index.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
+		if !strings.Contains(string(index), "`"+docType+"`") {
+			t.Errorf("zephyr index does not mention %q", docType)
+		}
+		if _, ok := readBestPracticesDoc("zephyr", docType); !ok {
+			t.Errorf("zephyr index mentions %q but it does not resolve", docType)
+		}
+	}
+}
+
+func TestHandleFirmwareBestPracticesToolUnknownTypeListsAvailable(t *testing.T) {
+	result, _, err := HandleFirmwareBestPracticesTool(context.Background(), &mcp.CallToolRequest{}, FirmwareBestPracticesArgs{Sdk: "Zephyr", DocumentType: "sensors"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.IsError {
+		t.Fatal("expected an error result")
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	if !strings.Contains(text, "templates") || !strings.Contains(text, "power_management") {
+		t.Errorf("expected the available document types in the error, got %q", text)
+	}
+}
