@@ -1,0 +1,82 @@
+# Zephyr Notecard Connectivity
+
+The Notecard-side guidance below is shared with the other note-c based SDKs. On Zephyr:
+
+- `PRODUCT_UID` in the examples is `CONFIG_BLUES_NOTEHUB_PRODUCT_UID` from `prj.conf`.
+- Retry startup configuration from `main()` or a thread with `k_sleep()` between attempts:
+
+```c
+while (!configureNotecard()) {
+    LOG_WRN("Notecard not configured, retrying");
+    k_sleep(K_SECONDS(1));
+}
+```
+
+## ATTN Interrupts on Zephyr
+
+note-zephyr's devicetree binding has no `ATTN` property, so describe the GPIO wired to the Notecard's `ATTN` pin in the `zephyr,user` node of the board overlay. Replace the controller and pin with the GPIO actually wired to `ATTN`:
+
+```dts
+/ {
+	zephyr,user {
+		attn-gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
+	};
+};
+```
+
+Configure a rising-edge interrupt on it, and have the callback do nothing but give a semaphore. A thread waits on the semaphore and sends the Notecard requests (`armAttn()` and `handleAttn()` from the [Interrupt-Driven Inbound](#interrupt-driven-inbound-with-the-attn-pin) section below). NEVER send Notecard requests from the GPIO callback: it runs in interrupt context.
+
+```c
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/logging/log.h>
+#include <note.h>
+
+LOG_MODULE_REGISTER(attn, LOG_LEVEL_INF);
+
+static const struct gpio_dt_spec attn =
+    GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), attn_gpios);
+static struct gpio_callback attn_cb;
+static K_SEM_DEFINE(attn_sem, 0, 1);
+
+// Interrupt context: only signal the thread.
+static void attn_isr(const struct device *port, struct gpio_callback *cb,
+                     gpio_port_pins_t pins)
+{
+    k_sem_give(&attn_sem);
+}
+
+static int attn_setup(void)
+{
+    if (!gpio_is_ready_dt(&attn)) {
+        LOG_ERR("ATTN GPIO not ready");
+        return -ENODEV;
+    }
+    int err = gpio_pin_configure_dt(&attn, GPIO_INPUT);
+    if (err == 0) {
+        err = gpio_pin_interrupt_configure_dt(&attn, GPIO_INT_EDGE_RISING);
+    }
+    if (err != 0) {
+        LOG_ERR("ATTN GPIO setup failed: %d", err);
+        return err;
+    }
+    gpio_init_callback(&attn_cb, attn_isr, BIT(attn.pin));
+    return gpio_add_callback(attn.port, &attn_cb);
+}
+
+// Run from main() or a dedicated thread, after configureNotecard() succeeds.
+void attn_loop(void)
+{
+    if (attn_setup() != 0) {
+        return;
+    }
+    armAttn();
+    while (1) {
+        // Wake on ATTN, or check anyway every 10 minutes as a backstop.
+        k_sem_take(&attn_sem, K_MINUTES(10));
+        handleAttn(); // re-arms, then drains the inbound Notefile
+    }
+}
+```
+
+The `ATTN` pin is driven push-pull by the Notecard, so no pull resistor is needed.
