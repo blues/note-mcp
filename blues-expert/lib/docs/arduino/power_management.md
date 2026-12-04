@@ -1,24 +1,81 @@
 # Arduino Notecard Power Management
 
-IMPORTANT: This ONLY applies to the Notecard, when used in conjunction with a Notecarrier-F (or equivalently-wired carrier board that controls the host MCU's power rails).
+The Notecard can decide when the host sleeps and wakes. The host sends a `card.attn` request with `mode: "sleep"` and `seconds`; the Notecard pulls its `ATTN` pin `LOW`, then raises it again after `seconds` (or on another wake condition, such as `"sleep,motion"`, `"sleep,env"`, or `"sleep,files"` with a `files` array). What `ATTN` is wired to on the host side determines what "sleep" means, so ALWAYS confirm the carrier board first:
 
-## Example Code
+| Mechanism | Wire `ATTN` to | While asleep | Use with |
+| --------- | -------------- | ------------ | -------- |
+| [Power gating](#power-gating-notecarrier-f) | The host's own enable pin (`EN` on a Feather) | The host and anything on its power rail are fully off. RAM is lost and the host cold-boots on wake. | Notecarrier F (via the `FEATHER_EN` switch), or any host with its own enable pin on its own power rail. |
+| [Deep sleep with ATTN wake](#deep-sleep-with-attn-wake-notecarrier-cx) | An interrupt-capable GPIO on the host | The host enters its deepest interrupt-capable low-power mode (STOP2 on STM32, a few µA), keeps its RAM, and resumes in place on the `ATTN` rising edge. | Notecarrier CX, or any host that shares a power rail with the Notecard. |
+
+NEVER connect `ATTN` to `EN` on a Notecarrier CX. There, `EN` enables the 3.3V `VIO` rail shared by the onboard STM32 host and the Notecard's I/O, so pulling it low drops the rail, `ATTN` is left undriven, the rail comes back, and the cycle repeats every few seconds. Use the deep-sleep pattern on the CX.
+
+If the user only needs a fixed interval, the host's own RTC can wake it without the Notecard. Prefer `card.attn` when the Notecard should decide when the host wakes: its clock is network-synced, the interval can be tuned from Notehub with an environment variable, and the same wiring supports event-driven wakes.
+
+ALWAYS:
+
+- on battery power, use the voltage-variable `voutbound` and `vinbound` in the `hub.set` request (see the `connectivity` document), so syncs slow down as the battery drains. Where they are not supported (Notecard for LoRa), set both fixed `outbound` and `inbound` instead; they default to `0`, which disables automatic syncing in that direction.
+- remove the `usbSerial` definition (and therefore `setDebugOutputStream()`) for production, as the debug serial output costs power.
+
+For a battery-powered device, a typical low-power configuration uses `periodic` mode with voltage-variable intervals, and tells the Notecard the battery type with `card.voltage` so it can classify the voltage as `usb`, `high`, `normal`, `low`, or `dead`. Both examples below use this `configureNotecard()` function, which returns whether the Notecard confirmed the configuration:
+
+```cpp
+// Send the Notecard configuration, and return whether the Notecard confirmed it.
+static bool configureNotecard()
+{
+    J *req = notecard.newRequest("hub.set");
+    if (req == NULL)
+    {
+        return false;
+    }
+    if (myProductID[0])
+    {
+        JAddStringToObject(req, "product", myProductID);
+    }
+    JAddStringToObject(req, "mode", "periodic");
+    JAddStringToObject(req, "voutbound", "usb:10;high:60;normal:120;low:360;dead:0");
+    JAddStringToObject(req, "vinbound", "usb:10;high:1440;normal:1440;low:1440;dead:0");
+    if (!notecard.sendRequest(req))
+    {
+        return false;
+    }
+
+    req = notecard.newRequest("card.voltage");
+    if (req == NULL)
+    {
+        return false;
+    }
+    JAddStringToObject(req, "mode", "lipo"); // see api_docs for other battery types
+    return notecard.sendRequest(req);
+}
+```
+
+ALWAYS check the result. The first request after boot resets the Notecard interface, and if that reset fails, `sendRequest()` returns `false` with an `{io}` error without retrying. A sketch that skips configuration after a failed send runs unconfigured on every later wake.
+
+## Power Gating (Notecarrier F)
+
+The `NotePayloadSaveAndSleep()` pattern below uses `card.attn` `sleep` mode to cut power to the host. The Notecarrier F connects `ATTN` to the Feather MCU's `EN` pin, but ONLY when the switch on the back of the Notecarrier F (`FEATHER_EN`) is set to the `N_ATTN` position. ALWAYS tell the user to check this switch. If it is in the other position, the host never loses power, `NotePayloadSaveAndSleep()` returns, and the sketch falls through to the `delay()` at the end of `loop()`.
+
+Cutting power loses the host's RAM, so the example saves state to the Notecard before sleeping and restores it on wake. Because the host cold-boots on every wake, `setup()` runs every time.
+
+During development, the host cannot be flashed while `ATTN` is holding it off. Tell the user to set the `FEATHER_EN` switch to `ON` while flashing, then back to `N_ATTN` (or, with manual wiring, disconnect `ATTN` from `EN`).
+
+If the host must keep its state in RAM instead, use the [deep sleep](#deep-sleep-with-attn-wake-notecarrier-cx) pattern, or the host's own low-power modes. On the Cygnet, call `Serial.end()` on USB serial before entering a low-power mode, or the device will hang.
 
 ```cpp
 // This tutorial requires a Notecarrier-F (or equivalently-wired carrier board)
 // designed enable the Notecard's ATTN pin to control a host MCU's power supply.
+// On the Notecarrier F, set the FEATHER_EN switch on the back to N_ATTN.
 
 #include <Notecard.h>
 
 // This is the unique Product Identifier for your device
 #ifndef PRODUCT_UID
 #define PRODUCT_UID "" // "com.my-company.my-name:my-project"
-#pragma message "PRODUCT_UID is not defined in this example. Please ensure your Notecard has a product identifier set before running this example or define it in code here. More details at https://dev.blues.io/tools-and-sdks/samples/product-uid"
+#pragma message "PRODUCT_UID is not defined in this example. Please ensure your Notecard has a product identifier set before running this example or define it in code here. More details at https://dev.blues.io/notehub/notehub-walkthrough/#finding-a-productuid"
 #endif
 
 // Parameters for this example
 #define myProductID PRODUCT_UID
-#define notehubUploadPeriodMins 10
 #define hostSleepSeconds 60
 
 // Note that both of these definitions are optional; just prefix either line
@@ -42,6 +99,7 @@ Notecard notecard;
 struct
 {
     int cycles;
+    bool configured; // true once configureNotecard() succeeds
 } globalState;
 const char globalSegmentID[] = "GLOB";
 
@@ -57,7 +115,9 @@ struct
 } voltSensorState;
 const char voltSensorSegmentID[] = "VOLT";
 
-// One-time Arduino initialization
+// ... configureNotecard(), as shown at the top of this document ...
+
+// Runs on every wake, because the host cold-boots each time
 void setup()
 {
     // Set up for debug output (if available).
@@ -99,24 +159,13 @@ void setup()
         NotePayloadFree(&payload);
     }
 
-    // If this is our first time through, initialize the Notecard and state
+    // If this is our first time through, initialize the state
     if (!retrieved)
     {
-
         // Initialize operating state
         memset(&globalState, 0, sizeof(globalState));
         memset(&tempSensorState, 0, sizeof(tempSensorState));
         memset(&voltSensorState, 0, sizeof(voltSensorState));
-
-        // Initialize the Notecard
-        J *req = notecard.newRequest("hub.set");
-        if (myProductID[0])
-        {
-            JAddStringToObject(req, "product", myProductID);
-        }
-        JAddStringToObject(req, "mode", "periodic");
-        JAddNumberToObject(req, "outbound", notehubUploadPeriodMins);
-        notecard.sendRequestWithRetry(req, 5); // 5 seconds
 
         // Because many devs will be using oscilloscopes or joulescopes to
         // closely examine power consumption, it can be helpful during
@@ -127,9 +176,17 @@ void setup()
         // caused by accelerometer interrupt processing, when developers
         // accidentally tap the notecard or carrier.  As such, to help during
         // development and measurement, this request disables the accelerometer.
-        req = notecard.newRequest("card.motion.mode");
+        J *req = notecard.newRequest("card.motion.mode");
         JAddBoolToObject(req, "stop", true);
         notecard.sendRequest(req);
+    }
+
+    // Configure the Notecard until it confirms the configuration. The flag is
+    // saved with the state, so a failed attempt is retried with a new request
+    // on the next wake instead of being skipped.
+    if (!globalState.configured)
+    {
+        globalState.configured = configureNotecard();
     }
 }
 
@@ -138,7 +195,9 @@ void loop()
     // Bump the number of cycles
     if (++globalState.cycles > 25)
     {
+#ifdef usbSerial
         usbSerial.println("[APP] Demo cycle complete. Program stopped. Press RESET to restart.");
+#endif
         delay(10000); // 10 seconds
         return;
     }
@@ -148,24 +207,26 @@ void loop()
     // we're just retrieving the internal surface temperature of the Notecard.
     double currentTemperature = 0.0;
     J *rsp = notecard.requestAndResponse(notecard.newRequest("card.temp"));
-    if (rsp != NULL)
+    bool haveTemperature = !notecard.responseError(rsp);
+    if (haveTemperature)
     {
         currentTemperature = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
         tempSensorState.measurements++;
     }
+    notecard.deleteResponse(rsp);
 
     // Simulation of a device taking a measurement of a voltage sensor. Because
     // we don't have an actual external hardware sensor in this example, we're
     // just retrieving the battery voltage being supplied to the Notecard.
     double currentVoltage = 0.0;
     rsp = notecard.requestAndResponse(notecard.newRequest("card.voltage"));
-    if (rsp != NULL)
+    bool haveVoltage = !notecard.responseError(rsp);
+    if (haveVoltage)
     {
         currentVoltage = JGetNumber(rsp, "value");
-        notecard.deleteResponse(rsp);
         voltSensorState.measurements++;
     }
+    notecard.deleteResponse(rsp);
 
     // Add a note to the Notecard containing the sensor readings
     J *req = notecard.newRequest("note.add");
@@ -176,9 +237,16 @@ void loop()
         if (body != NULL)
         {
             JAddNumberToObject(body, "cycles", globalState.cycles);
-            JAddNumberToObject(body, "temperature", currentTemperature);
+            // Leave a failed reading out of the Note rather than sending 0.
+            if (haveTemperature)
+            {
+                JAddNumberToObject(body, "temperature", currentTemperature);
+            }
             JAddNumberToObject(body, "temperature_measurements", tempSensorState.measurements);
-            JAddNumberToObject(body, "voltage", currentVoltage);
+            if (haveVoltage)
+            {
+                JAddNumberToObject(body, "voltage", currentVoltage);
+            }
             JAddNumberToObject(body, "voltage_measurements", voltSensorState.measurements);
         }
         notecard.sendRequest(req);
@@ -193,7 +261,109 @@ void loop()
 
     // We should never return here, because the Notecard put us to sleep. If we
     // do get here, it's because the Notecarrier was configured to supply power
-    // to this host MCU without being switched by the ATTN pin.
+    // to this host MCU without being switched by the ATTN pin (on a Notecarrier
+    // F, the FEATHER_EN switch is not set to N_ATTN).
     delay(15000);
 }
 ```
+
+## Deep Sleep With ATTN Wake (Notecarrier CX)
+
+On the Notecarrier CX, the STM32 host is onboard and shares a power rail with the Notecard, so the Notecard cannot power it off. Instead, the firmware puts the host into STOP2 deep sleep and wakes it on the `ATTN` rising edge. The host keeps its RAM and resumes in place, so the sketch has the familiar Arduino shape: `setup()` runs once, and `loop()` takes a reading, adds a Note, and sleeps. No `NotePayload` state saving is needed.
+
+Requirements:
+
+- **Wiring:** jumper the Notecarrier CX's `ATTN` pin to a free interrupt-capable GPIO on the same 16-pin header. This example uses `D5`; change `ATTN_PIN` if `D5` is in use.
+- **Library:** install **STM32duino Low Power** and its dependency **STM32duino RTC** from the Arduino Library Manager. `LowPower.deepSleep()` enters STOP2, and `LowPower.attachInterruptWakeup()` registers the wake pin.
+- **Build setting:** set **Tools > USB support (if available)** to **None**, not `CDC`. With the USB device stack running and no USB host attached (battery power, or the USB-C switch set to `NC`), the USB wakeup interrupt fires continuously and the host leaves STOP2 within a millisecond. If USB serial is needed during bring-up, call `Serial.end()` before `LowPower.deepSleep()` and `Serial.begin()` after it, or log over an STLINK instead (see the `debugging` document).
+- **UART logging:** if logging over a UART, flush it and wait about 10 ms before sleeping. Entering STOP2 with a pending TX interrupt makes `deepSleep()` return immediately.
+
+```cpp
+#include <Notecard.h>
+#include <STM32LowPower.h>
+
+// Host pin the Notecard's ATTN line is jumpered to.
+#define ATTN_PIN D5
+#define SLEEP_SECONDS 1800 // 30 minutes
+
+Notecard notecard;
+
+// Nothing to do in the ISR: waking up is the side effect.
+static void onAttnRising() {}
+
+// Ask the Notecard to hold ATTN low for `seconds`, then sleep until it rises.
+static void sleepUntilAttn(uint32_t seconds)
+{
+    J *req = notecard.newRequest("card.attn");
+    if (req == NULL)
+    {
+        return;
+    }
+    JAddStringToObject(req, "mode", "sleep");
+    JAddNumberToObject(req, "seconds", seconds);
+    if (!notecard.sendRequest(req))
+    {
+        return; // Try again on the next loop.
+    }
+
+    // Don't sleep until ATTN has gone LOW. If it never does, ATTN isn't
+    // reaching the host, and the host would sleep with nothing to wake it.
+    unsigned long start = millis();
+    while (digitalRead(ATTN_PIN) == HIGH && (millis() - start) < 5000)
+    {
+        delay(10);
+    }
+    if (digitalRead(ATTN_PIN) == HIGH)
+    {
+        return; // Check the ATTN -> D5 jumper.
+    }
+
+    digitalWrite(LED_BUILTIN, LOW);
+
+    // STOP2 until the ATTN rising edge. Execution resumes on the next line.
+    LowPower.deepSleep();
+
+    digitalWrite(LED_BUILTIN, HIGH);
+}
+
+void setup()
+{
+    // LED on whenever the host is awake: a visual signal during development.
+    pinMode(LED_BUILTIN, OUTPUT);
+    digitalWrite(LED_BUILTIN, HIGH);
+
+    // ATTN is driven push-pull by the Notecard, so no pull resistor is needed
+    // (and one would leak current against it).
+    pinMode(ATTN_PIN, INPUT);
+
+    notecard.begin();
+
+    // Configure the Notecard (configureNotecard(), as shown at the top of this
+    // document) until it confirms the configuration.
+    while (!configureNotecard())
+    {
+        delay(1000);
+    }
+
+    // ... initialise sensors ...
+
+    // Wake from STOP2 on the ATTN rising edge.
+    LowPower.begin();
+    LowPower.attachInterruptWakeup(ATTN_PIN, onAttnRising, RISING, DEEP_SLEEP_MODE);
+}
+
+void loop()
+{
+    // ... take a sensor reading and add a Note with note.add ...
+
+    sleepUntilAttn(SLEEP_SECONDS);
+}
+```
+
+Because the host stays alive, this version sends `card.attn` as a request and checks the result. In the power-gating version the host loses power right away and cannot receive a response.
+
+Every `card.attn` wake condition (timeout, inbound Notes, motion, environment variable changes) works the same way here as with power gating: add the keyword to `mode` alongside `sleep`.
+
+## Further Reading
+
+Use `docs_search` for "Putting a Host to Sleep Between Sensor Readings", which has full sketches for both patterns, and for "Feather MCU Low Power Management" for the host's own low-power modes.
