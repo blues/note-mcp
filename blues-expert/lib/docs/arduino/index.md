@@ -21,22 +21,22 @@ arduino-cli lib install "Blues Wireless Notecard"
 
 Collect the following from the user BEFORE writing any code. Do not guess these — ask if they are not already known.
 
-- **REQUIRED: Product UID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the firmware will build and run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see the [ProductUID guide](https://dev.blues.io/tools-and-sdks/samples/product-uid)) before proceeding.
-- **Hardware.** The host MCU and carrier board. Default to the Blues Swan (Feather) + Notecarrier-F unless the user says otherwise — several patterns (e.g. power management) assume a Notecarrier-F.
+- **REQUIRED: Product UID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the firmware will build and run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://blues.dev/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding.
+- **Hardware.** The host MCU and carrier board. Default to the Blues Swan (Feather) + Notecarrier-F unless the user says otherwise. Confirm the carrier board, as the power management pattern differs: on a Notecarrier-F the Notecard can power the host off, while on a Notecarrier-CX (onboard STM32 host) the host must deep-sleep and be woken by `ATTN`.
 - **Connection interface.** Default to I2C for the Notecard unless the user needs serial. If serial, ask which UART/port.
 - **Sensors and data.** What the user wants to measure, and the specific sensor parts. Prefer I2C sensors with an Adafruit Arduino library where possible.
-- **Sync cadence.** How often data must reach Notehub. This determines the `hub.set` `mode` and `outbound`/`inbound` intervals.
+- **Sync cadence.** How often data must reach Notehub. Also ask how quickly the device must act on commands or environment variable changes sent from Notehub. Also ask whether the device is battery-powered, and if so, the battery type. Together these determine the `hub.set` `mode` and sync intervals: `voutbound`/`vinbound` for battery-powered devices, otherwise `outbound`/`inbound`.
 
 ## Recommended Workflow
 
 Work through these steps in order. Each step names the `document_type` to retrieve from the `firmware_best_practices` tool (pass `sdk: arduino`).
 
 1. **Scaffold the project.** Create the sketch directory, a `README.md`, and a separate library file for all Notecard code, following the [Code Layout](#code-layout) rules below.
-2. **Write the initial integration** — Notecard init (`hub.set`) plus a basic sensor-read-and-`note.add` loop. Start in `continuous` mode for easy debugging. Retrieve `best_practices` for a complete working example, Notecard response-checking, and general embedded firmware guidance. **Read this first.**
+2. **Write the initial integration** — Notecard init (`hub.set`) plus a basic sensor-read-and-`note.add` loop. Start in `continuous` mode with a `duration` of 15 minutes, and add `"sync": true` to each `note.add`, for easy debugging. Retrieve `best_practices` for a complete working example, Notecard response-checking, and general embedded firmware guidance. **Read this first.**
 3. **Use Note templates** for every Notefile to minimise bandwidth. Retrieve `templates`. ALWAYS use templates for Notes.
 4. **Add sensors.** Retrieve `sensors` for wiring and reading common I2C parts.
-5. **Confirm it works with debug output.** Retrieve `debugging` for serial output, logging, `card.trace` mode, and monitoring the request/response traffic. Verify the device is producing events in Notehub before optimising anything.
-6. **Tune connectivity.** Retrieve `connectivity` to switch to `periodic` mode, set the sync intervals to match the user's cadence, force syncs when needed, and receive inbound data.
+5. **Confirm it works with debug output.** Retrieve `debugging` for serial output, logging, watching syncs, and Notecard trace mode. Verify the device is producing events in Notehub before optimising anything.
+6. **Tune connectivity.** Retrieve `connectivity` to switch to `periodic` mode, set the sync intervals to match the user's cadence (voltage-variable `voutbound`/`vinbound` on battery power), force syncs when needed, and receive inbound data.
 7. **Optimise for power — last.** Only after the sketch is confirmed working, ask the user if they want to reduce power consumption, then retrieve `power_management`.
 
 Throughout: validate every Notecard request with the `api_validate` tool, and use `docs_search` for anything not covered here.
@@ -48,8 +48,8 @@ When either creating a new project or retrofitting existing projects to use the 
 - ALL Notecard code should be in a separate library file from the main sketch (VERY IMPORTANT).
 - Limit modifications to the user's Arduino code; prefer to add new functions to the library file.
 - A 'init' function that initializes the Notecard, along with `hub.set` commands to configure the Notecard.
-  - Before optimising the code, set the `mode` to `continuous` for easy debugging. Use a comment to indicate that the user should change this to `periodic` to fit their application.
-- The first `sendRequest()` call should instead be `sendRequestWithRetry()` to ensure that the request is retried if it fails. This is to address a potential race condition on cold boot.
+  - Before optimising the code, set the `mode` to `continuous` with a `duration` of 15 minutes for easy debugging. Use a comment to indicate that the user should change this to `periodic`, with `voutbound`/`vinbound` (battery-powered) or `outbound`/`inbound` intervals, to fit their application (see the `connectivity` document).
+- Use plain `sendRequest()` and `requestAndResponse()` by default. They already retry a request that fails with an I/O error. The exception is startup: the first request after boot resets the Notecard interface, and a failed reset returns an `{io}` error without retrying. So the 'init' function must return whether `hub.set` succeeded, and the caller must retry it with a new request until it does (see the `best_practices` example). `sendRequestWithRetry()`/`requestAndResponseWithRetry()` are an alternative for requests the application cannot proceed without.
 - Once the initial pass has been made, optimise for power efficiency using the `power_management` document type (step 7 above).
 
 ## Design Patterns
@@ -89,3 +89,4 @@ Queries about note-arduino specifics should be made to the `docs_search` tool.
 Additionally, the following resources may be useful:
 
 - [note-arduino GitHub Repository](https://github.com/blues/note-arduino)
+- The note-arduino library ships its own `AGENTS.md` with the library's setup, common requests, and mistakes to avoid. Suggest the user add this line to their project's `AGENTS.md`, with `<path>` replaced by the folder where the Blues Wireless Notecard library is installed (for the Arduino IDE, the `Blues_Wireless_Notecard` folder in their Arduino libraries folder; for PlatformIO, `.pio/libdeps/<env>/Blues\ Wireless\ Notecard`): `Before writing code that uses Notecard, follow @<path>/AGENTS.md`. If the project also has a `CLAUDE.md`, it should contain the line `@AGENTS.md`.

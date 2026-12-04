@@ -67,7 +67,7 @@ func CreateAPIValidateTool() *mcp.Tool {
 func CreateAPIDocsTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "api_docs",
-		Description: "Get detailed documentation for a specific Notecard API. Returns comprehensive API information including parameters, descriptions, types, and usage examples. APIs may be called using 'req' or 'cmd' properties, where 'req' returns a response and 'cmd' does not. If no API is provided, returns a list of all available APIs and their descriptions. When reading descriptions, if a markdown link is provided, append 'https://dev.blues.io' to the start of the link in order to follow it.",
+		Description: "Get detailed documentation for a specific Notecard API. Returns comprehensive API information including parameters, descriptions, types, and usage examples. APIs may be called using 'req' or 'cmd' properties, where 'req' returns a response and 'cmd' does not. If no API is provided, returns a list of all available APIs and their descriptions. When reading descriptions, if a markdown link is provided, prepend 'https://dev.blues.io' to the start of the link in order to follow it.",
 	}
 }
 

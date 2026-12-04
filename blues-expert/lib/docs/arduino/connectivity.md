@@ -6,31 +6,107 @@ This document covers how to tune when and how the Notecard connects to Notehub, 
 
 The `hub.set` request controls how the Notecard connects to Notehub. Set it once during initialisation. The `mode`, `outbound`, and `inbound` arguments are **persistent** — they are retained across restarts and across later `hub.set` requests that omit them.
 
-- `continuous` — the Notecard keeps a live session with Notehub. Lowest latency, highest power draw. Use for mains-powered devices or during development for easy debugging.
-- `periodic` — the Notecard connects on a schedule (see `outbound`/`inbound`). This is the correct default for battery-powered devices.
-- `minimum` — the Notecard only connects when explicitly told to via `hub.sync`. Lowest power.
-- `off` — no automatic connections.
+- `periodic` — the Notecard connects on a schedule set by `outbound` and `inbound`. This is the factory default, and the correct choice for most battery-powered devices.
+- `continuous` — the Notecard keeps a live session with Notehub. Lowest latency, highest power draw. Use for mains-powered devices or during development for easy debugging. Use `duration` (minutes, minimum `15`) to end the session and start a fresh one periodically, so session metadata such as signal strength and data usage is recorded in Notehub.
+- `minimum` — the Notecard does not sync on a schedule, only when it receives an explicit `hub.sync` request. OTA DFU updates are not available in this mode.
+- `off` — airplane mode. The Notecard keeps the modem powered off and ignores `hub.sync` requests, so it does not sync at all (and cannot receive OTA DFU updates) until the mode changes.
+
+`hub.set` also has the boolean arguments `uperiodic`, `umin`, and `uoff`, which keep the Notecard in `continuous` mode while it has USB/line power and fall back to `periodic`, `minimum`, or `off` when it does not. They must be sent in the same request as `mode`. Use `api_docs` for details.
+
+Each example below is a `configureNotecard()` function that returns whether the Notecard confirmed the configuration. Call it from `setup()` until it succeeds, before sampling anything:
 
 ```cpp
-J *req = notecard.newRequest("hub.set");
-JAddStringToObject(req, "product", myProductID);
-JAddStringToObject(req, "mode", "periodic");
-JAddNumberToObject(req, "outbound", 60); // upload pending Notes at most every 60 minutes
-JAddNumberToObject(req, "inbound", 240); // check for inbound Notes at most every 240 minutes
-notecard.sendRequestWithRetry(req, 5);
+while (!configureNotecard()) {
+    delay(1000); // retry with a new request; a failed send already freed the old one
+}
+```
+
+The first request after boot resets the Notecard interface, and if that reset fails, `sendRequest()` returns `false` with an `{io}` error without retrying, so ALWAYS check the result of startup configuration. In a sketch that sleeps between wakes, retry on the next wake instead (see the `power_management` document).
+
+Development configuration (pair it with `"sync": true` on each `note.add`, see below):
+
+```cpp
+static bool configureNotecard() {
+    J *req = notecard.newRequest("hub.set");
+    if (req == NULL) {
+        return false;
+    }
+    JAddStringToObject(req, "product", myProductID);
+    // Use continuous mode while developing. Change to "periodic", with
+    // "voutbound" and "vinbound" intervals, for battery-powered production use.
+    JAddStringToObject(req, "mode", "continuous");
+    JAddNumberToObject(req, "duration", 15); // start a new session every 15 minutes
+    return notecard.sendRequest(req);
+}
+```
+
+Battery-powered configuration (see [Voltage-Variable Sync Intervals](#voltage-variable-sync-intervals)):
+
+```cpp
+static bool configureNotecard() {
+    J *req = notecard.newRequest("hub.set");
+    if (req == NULL) {
+        return false;
+    }
+    JAddStringToObject(req, "product", myProductID);
+    JAddStringToObject(req, "mode", "periodic");
+    // Sync intervals in minutes for each battery state; sync less often as
+    // the battery drains, and stop scheduled syncs when it is dead.
+    JAddStringToObject(req, "voutbound", "usb:10;high:60;normal:120;low:360;dead:0");
+    JAddStringToObject(req, "vinbound", "usb:10;high:1440;normal:1440;low:1440;dead:0");
+    if (!notecard.sendRequest(req)) {
+        return false;
+    }
+
+    // Tell the Notecard the battery type so it can map voltage to a battery state.
+    req = notecard.newRequest("card.voltage");
+    if (req == NULL) {
+        return false;
+    }
+    JAddStringToObject(req, "mode", "lipo"); // see api_docs for other presets
+    return notecard.sendRequest(req);
+}
+```
+
+Mains-powered `periodic` configuration (fixed intervals):
+
+```cpp
+static bool configureNotecard() {
+    J *req = notecard.newRequest("hub.set");
+    if (req == NULL) {
+        return false;
+    }
+    JAddStringToObject(req, "product", myProductID);
+    JAddStringToObject(req, "mode", "periodic");
+    JAddNumberToObject(req, "outbound", 60);  // upload pending Notes at most every 60 minutes
+    JAddNumberToObject(req, "inbound", 360);  // check for inbound data at most every 360 minutes
+    return notecard.sendRequest(req);
+}
 ```
 
 ALWAYS:
 
 - start development in `continuous` mode for easy debugging, and leave a comment telling the user to switch to `periodic` for their production power profile.
-- use `sendRequestWithRetry()` for the first `hub.set` on cold boot to absorb the hardware race condition (see the `index` document).
+- for battery-powered devices, use `voutbound` and `vinbound` instead of fixed intervals, and set the battery type with `card.voltage`.
+- otherwise, set BOTH `outbound` and `inbound` when using `periodic` mode (and in `continuous` mode if Notes are not added with `"sync": true`).
+- check the result of `hub.set` at startup and retry it with a new request until it succeeds (or send it with `sendRequestWithRetry()`). Plain `sendRequest()` retries ordinary I/O errors, but not a failed interface reset on the first request after boot.
 
 ## Understanding `outbound` and `inbound`
 
 - `outbound` is the maximum time (in minutes) the Notecard will hold pending outbound Notes before connecting to upload them.
-- `inbound` is how often (in minutes) the Notecard connects to check for data queued for the device in Notehub.
+- `inbound` is the maximum time (in minutes) the Notecard will wait before connecting to check for data queued for the device in Notehub, including inbound Notes and environment variable changes.
+
+Both default to `0`, which DISABLES automatic syncing in that direction: data only moves when explicitly requested, for example with `hub.sync` or `"sync": true` on a `note.add`. A `periodic` device configured with only `outbound` uploads its Notes but never checks for commands or environment variable changes on its own. Set either to `-1` to restore its default. The `_sync_outbound_mins` and `_sync_inbound_mins` reserved environment variables override these values when defined.
 
 Set these to the largest values your application can tolerate — larger intervals mean fewer connections and dramatically lower power and cellular data usage. Avoid very short intervals (< 5 minutes), which effectively force a continuous connection and can conflict with GPS/GNSS usage on the same Notecard.
+
+## Voltage-Variable Sync Intervals
+
+On battery-powered devices, PREFER `voutbound` and `vinbound` over fixed `outbound` and `inbound` values. They override `outbound` and `inbound` with a semicolon-delimited string giving an interval (in minutes) for each battery state: `usb`, `high`, `normal`, `low`, and `dead`. The Notecard then syncs less often as the battery drains, stretching the device's remaining runtime instead of letting it die early. A value of `0` disables the timer for that state, so `dead:0` stops scheduled syncs on a dead battery. A shorter form such as `"usb:30;60"` means "every 30 minutes on USB power, otherwise every 60".
+
+For the battery state to be correct, tell the Notecard what powers it with `card.voltage` `mode`: a preset such as `"lipo"`, `"l91"`, or `"alkaline"`, or a custom string of descending `state:voltage` thresholds such as `"usb:4.6;high:4.2;normal:3.6;low:3.1;dead:0"`. Use `api_docs` for the full list of presets.
+
+To return to fixed intervals, send `"-"` for `voutbound` or `vinbound`. Voltage-variable values are not supported on Notecard for LoRa or Notecard XP; use fixed `outbound`/`inbound` there.
 
 ## Forcing an Immediate Sync
 
@@ -49,14 +125,20 @@ if (body != NULL) {
 notecard.sendRequest(req);
 ```
 
-- Issue a `hub.sync` request to manually trigger a full sync of pending inbound and outbound Notefiles:
+- Issue a `hub.sync` request to manually trigger a sync of pending outbound Notefiles and check for inbound data:
 
 ```cpp
 J *req = notecard.newRequest("hub.sync");
 notecard.sendRequest(req);
 ```
 
-  `hub.sync` accepts `"out": true` to sync only outbound Notefiles, `"in": true` for inbound only, and `"allow": true` to release the Notecard from a connectivity penalty box.
+  Optional `hub.sync` arguments:
+
+  - `"out": true` syncs only pending outbound Notefiles.
+  - `"in": true` checks Notehub for inbound Notefiles and environment variables. It is required in NTN (satellite) mode, where `hub.sync` otherwise only sends outbound data. Over cellular and Wi-Fi, `hub.sync` already checks for inbound data, so `in` has no additional effect.
+  - `"allow": true` releases the Notecard from certain types of connectivity penalty boxes.
+
+  `hub.sync` is ignored in `off` mode.
 
 ## Checking Connection and Sync Status
 
@@ -66,7 +148,7 @@ Use these read requests (never write configuration in a status check) to observe
 - `hub.status` — reports the current connection state to Notehub.
 - `card.wireless` — reports cellular signal strength and modem state, useful when diagnosing poor connectivity.
 
-Check `notecard.responseError(rsp)` on each of these before reading fields, and always `deleteResponse(rsp)` (see the `best_practices` document). To watch a sync progress live while debugging, use the `debugSyncStatus()` helper described in the `debugging` document.
+Check `notecard.responseError(rsp)` on each of these before reading fields, and always `deleteResponse(rsp)` (see the `best_practices` document). To print sync log entries as they happen while debugging, use the `debugSyncStatus()` helper described in the `debugging` document.
 
 ## Receiving Inbound Data
 
@@ -92,9 +174,11 @@ if (notecard.responseError(rsp)) {
 notecard.deleteResponse(rsp);
 ```
 
-To process several queued Notes at once, use `note.changes` (which returns all pending Notes in the Notefile) instead of `note.get`. A common robust pattern is to send an acknowledgment Note back to a `.qo` Notefile after acting on a command, so the cloud application knows the action was applied.
+To drain an inbound queue, repeat `note.get` with `delete: true` until it returns `{note-noexist}` (see the ATTN example below). `note.changes` is a different tool: it incrementally retrieves the changes in a Notefile, using a named `tracker` to remember what has already been returned and `max` to limit how many Notes come back per request. It is not supported on Notecard for LoRa. Use `api_docs` for its arguments.
 
-In `periodic` or `minimum` mode, inbound Notes only arrive on the `inbound` schedule or after a `hub.sync`. If your application needs prompt commands, either shorten `inbound`, call `hub.sync` when appropriate, or use inbound signals for low-latency delivery.
+A common robust pattern is to send an acknowledgment Note back to a `.qo` Notefile after acting on a command, so the cloud application knows the action was applied.
+
+In `periodic` or `minimum` mode, inbound Notes only arrive on the `inbound` schedule or after a `hub.sync`. If `inbound` is unset (`0`), they only arrive after a `hub.sync`. If your application needs prompt commands, either shorten `inbound`, call `hub.sync` when appropriate, or use inbound signals for low-latency delivery.
 
 ## Interrupt-Driven Inbound With the ATTN Pin
 
@@ -173,7 +257,9 @@ Notes:
 The Notecard's store-and-forward design means outbound Notes are queued locally and delivered when connectivity returns — the host does not need to manage retries for outbound data. For host-side robustness:
 
 - do not block the loop waiting for a connection; enqueue Notes and let the Notecard sync on its schedule.
-- consider the reserved environment variables that let the Notecard recover a stalled system: `_restart_host_no_activity_hours` restarts the connected host after no host requests have been received for the given number of hours, and `_restart_host_every_hours` restarts the host on a fixed interval. To restart the Notecard itself when it cannot reach Notehub, use `_restart_no_activity_hours`.
+- consider the reserved environment variables that let the Notecard recover a stalled system:
+  - `_restart_host_no_activity_hours` restarts the host when it has sent no requests to the Notecard for this many hours.
+  - `_restart_no_activity_hours` restarts the Notecard itself when it has been unable to connect to Notehub for this many hours.
 
 ## Further Reading
 
