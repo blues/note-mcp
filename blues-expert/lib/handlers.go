@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -97,14 +98,12 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 
 	// Convert SDK to lowercase for directory name
 	sdk := strings.ToLower(args.Sdk)
-	docFile := fmt.Sprintf("docs/%s/%s.md", sdk, args.DocumentType)
 
-	// Get the docs
-	docContent, err := docs.ReadFile(docFile)
-	if err != nil {
+	docContent, ok := readBestPracticesDoc(sdk, args.DocumentType)
+	if !ok {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Error reading documentation: %v. Make sure the SDK ('%s') and document_type ('%s') are valid.", err, sdk, args.DocumentType)},
+				&mcp.TextContent{Text: fmt.Sprintf("Error: no '%s' documentation for SDK '%s'. Available document types for this SDK: %s.", args.DocumentType, sdk, strings.Join(bestPracticesDocTypes(sdk), ", "))},
 			},
 			IsError: true,
 		}, nil, nil
@@ -112,9 +111,65 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: string(docContent)},
+			&mcp.TextContent{Text: docContent},
 		},
 	}, nil, nil
+}
+
+// commonDocSDKs lists the SDKs that call note-c's C API directly. For these,
+// a best-practices document is the SDK's own file (if any) followed by the
+// shared, note-c based file in docs/common (if any).
+var commonDocSDKs = map[string]bool{
+	"zephyr": true,
+}
+
+// readBestPracticesDoc returns the content for an SDK's document type, and
+// whether any content was found.
+func readBestPracticesDoc(sdk, docType string) (string, bool) {
+	if strings.ContainsAny(sdk, "/\\.") || strings.ContainsAny(docType, "/\\.") {
+		return "", false
+	}
+
+	var parts []string
+	if content, err := docs.ReadFile(fmt.Sprintf("docs/%s/%s.md", sdk, docType)); err == nil {
+		parts = append(parts, strings.TrimSpace(string(content)))
+	}
+	if commonDocSDKs[sdk] {
+		if content, err := docs.ReadFile(fmt.Sprintf("docs/common/%s.md", docType)); err == nil {
+			parts = append(parts, strings.TrimSpace(string(content)))
+		}
+	}
+	if len(parts) == 0 {
+		return "", false
+	}
+	return strings.Join(parts, "\n\n") + "\n", true
+}
+
+// bestPracticesDocTypes lists the document types available for an SDK.
+func bestPracticesDocTypes(sdk string) []string {
+	seen := map[string]bool{}
+	dirs := []string{"docs/" + sdk}
+	if commonDocSDKs[sdk] {
+		dirs = append(dirs, "docs/common")
+	}
+	for _, dir := range dirs {
+		entries, err := docs.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := strings.TrimSuffix(entry.Name(), ".md")
+			if !entry.IsDir() && name != entry.Name() && name != "index" {
+				seen[name] = true
+			}
+		}
+	}
+	types := make([]string, 0, len(seen))
+	for name := range seen {
+		types = append(types, name)
+	}
+	sort.Strings(types)
+	return types
 }
 
 // Notecard API Tools
