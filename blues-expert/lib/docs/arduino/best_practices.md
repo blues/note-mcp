@@ -234,7 +234,11 @@ void loop()
     {
         JAddBoolToObject(req, "sync", true);
         J *body = JAddObjectToObject(req, "body");
-        if (body != NULL)
+        if (body == NULL)
+        {
+            JDelete(req); // never sent, so free it here
+        }
+        else
         {
             if (haveTemperature)
             {
@@ -245,8 +249,19 @@ void loop()
                 JAddNumberToObject(body, "voltage", voltage);
             }
             JAddNumberToObject(body, "count", eventCounter);
+
+            // Read the response so a rejected Note (for example, a template
+            // mismatch) is reported with the Notecard's reason.
+            J *rsp = notecard.requestAndResponse(req);
+            if (notecard.responseError(rsp))
+            {
+#ifdef usbSerial
+                usbSerial.print("note.add failed: ");
+                usbSerial.println(rsp ? JGetString(rsp, "err") : "no response");
+#endif
+            }
+            notecard.deleteResponse(rsp);
         }
-        notecard.sendRequest(req);
     }
 
     // Delay between samples

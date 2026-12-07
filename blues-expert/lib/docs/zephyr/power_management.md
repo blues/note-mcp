@@ -13,17 +13,20 @@ For production:
 
 ## Power Gating (Notecarrier F)
 
-With power gating, the Notecard cuts the host's power for the whole sleep period, and the host cold-boots on wake, so `main()` runs from the top every time. Use note-c's `NotePayload` helpers, shown in the shared section below, to save state before sleeping and restore it in `main()`. Save a `configured` flag with that state, and call `configureNotecard()` on each wake until it succeeds, rather than looping in `main()`.
+With power gating, the Notecard cuts the host's power for the whole sleep period, and the host cold-boots on wake, so `main()` runs from the top every time. Use note-c's `NotePayload` helpers, shown in the shared section below, to save state before sleeping and restore it in `main()`. Save a `configured` flag with that state, and call `notecard_configure()` on each wake until it succeeds, rather than looping in `main()`.
 
 `NotePayloadSaveAndSleep()` only returns if `ATTN` isn't switching the host's power. On a Notecarrier F, the `FEATHER_EN` switch on the back must be set to `N_ATTN`. After it returns, log the problem and `k_sleep()` for the sleep period instead, so the application keeps working.
 
 ## Deep Sleep With ATTN Wake (Notecarrier CX, Shared Power Rail)
 
-When the host shares a power rail with the Notecard, the host stays powered and the Notecard wakes it with a rising edge on `ATTN`. On Zephyr, the simplest form reuses the `ATTN` interrupt from `connectivity`: send `card.attn` `sleep`, confirm `ATTN` went `LOW`, then block on the semaphore the `ATTN` interrupt gives. While the application is blocked, the kernel idles, and with `CONFIG_PM=y` the SoC can enter a low-power state from which the GPIO interrupt wakes it.
+When the host shares a power rail with the Notecard, the host stays powered and the Notecard wakes it with a rising edge on `ATTN`. On Zephyr, the simplest form reuses the `ATTN` interrupt setup from `connectivity` (`attn`, `attn_sem`, and `attn_setup()`): send `card.attn` `sleep`, confirm `ATTN` went `LOW`, then block on the semaphore the `ATTN` interrupt gives. While the application is blocked, the kernel idles, and with `CONFIG_PM=y` the SoC can enter a low-power state from which the GPIO interrupt wakes it.
+
+Don't also run `notecard_attn_loop()` from `connectivity`. Two threads waiting on `attn_sem` take each other's wakes. To act on inbound Notes, use `sleep,files` and call `drainInbound()` after every wake instead (see Inbound Notes on a Sleeping Device below).
 
 ```c
-// attn and attn_sem as in the connectivity document; requestSleep() as in
-// the shared section below.
+// In src/notecard.c: attn, attn_sem, and attn_setup() as in the connectivity
+// document (call attn_setup() once at startup); requestSleep() as in the
+// shared section below.
 static void sleep_until_attn(uint32_t seconds)
 {
     k_sem_reset(&attn_sem);

@@ -177,16 +177,27 @@ bool notecard_add_reading(const double *celsius, const double *volts)
     JAddStringToObject(req, "file", READINGS_NOTEFILE);
     JAddBoolToObject(req, "sync", true); // development only: upload right away
     J *body = JAddObjectToObject(req, "body");
-    if (body != NULL) {
-        // Leave a failed reading out rather than sending 0.
-        if (celsius != NULL) {
-            JAddNumberToObject(body, "temp", *celsius);
-        }
-        if (volts != NULL) {
-            JAddNumberToObject(body, "voltage", *volts);
-        }
+    if (body == NULL) {
+        JDelete(req); // never sent, so free it here
+        return false;
     }
-    return NoteRequest(req);
+    // Leave a failed reading out rather than sending 0.
+    if (celsius != NULL) {
+        JAddNumberToObject(body, "temp", *celsius);
+    }
+    if (volts != NULL) {
+        JAddNumberToObject(body, "voltage", *volts);
+    }
+
+    // Read the response so a rejected Note (for example, a template
+    // mismatch) is logged with the Notecard's reason.
+    J *rsp = NoteRequestResponse(req);
+    bool ok = !NoteResponseError(rsp);
+    if (!ok) {
+        LOG_ERR("note.add failed: %s", rsp ? JGetString(rsp, "err") : "no response");
+    }
+    NoteDeleteResponse(rsp);
+    return ok;
 }
 ```
 
@@ -256,8 +267,11 @@ If other peripherals share the Notecard's I2C bus, wrap your own transfers on th
 #include "hooks/hooks.h"
 
 note_platform_i2c_lock();
-i2c_write_dt(&my_sensor, buf, sizeof(buf));
-note_platform_i2c_unlock();
+int err = i2c_write_dt(&my_sensor, buf, sizeof(buf));
+note_platform_i2c_unlock(); // unlock before handling the error
+if (err != 0) {
+    LOG_ERR("sensor write failed: %d", err);
+}
 ```
 
 If the application already has its own bus mutex, set `CONFIG_BLUES_NOTECARD_I2C_MUTEX=n` and register it with note-c's `NoteSetFnI2CMutex()`. This is the only `NoteSetFn*()` call an application should make.

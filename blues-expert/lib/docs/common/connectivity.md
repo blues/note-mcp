@@ -15,10 +15,10 @@ The `hub.set` request controls how the Notecard connects to Notehub. Set it once
 
 ## Configuring the Notecard at Startup
 
-Each example below is a `configureNotecard()` function that returns whether the Notecard confirmed the configuration. Call it at startup until it succeeds, before sampling anything, for example:
+Each example below is a `notecard_configure()` function that returns whether the Notecard confirmed the configuration. Call it at startup until it succeeds, before sampling anything, for example:
 
 ```c
-while (!configureNotecard()) {
+while (!notecard_configure()) {
     // Retry with a new request; a failed NoteRequest() already freed the old one.
     // Wait about a second between attempts with your platform's delay.
 }
@@ -29,7 +29,7 @@ ALWAYS check the result of startup configuration. `NoteRequest()` already retrie
 Development configuration (pair it with `"sync": true` on each `note.add`, see below):
 
 ```c
-static bool configureNotecard(void) {
+bool notecard_configure(void) {
     J *req = NoteNewRequest("hub.set");
     if (req == NULL) {
         return false;
@@ -46,7 +46,7 @@ static bool configureNotecard(void) {
 Battery-powered configuration (see [Voltage-Variable Sync Intervals](#voltage-variable-sync-intervals)):
 
 ```c
-static bool configureNotecard(void) {
+bool notecard_configure(void) {
     J *req = NoteNewRequest("hub.set");
     if (req == NULL) {
         return false;
@@ -74,7 +74,7 @@ static bool configureNotecard(void) {
 Mains-powered `periodic` configuration (fixed intervals):
 
 ```c
-static bool configureNotecard(void) {
+bool notecard_configure(void) {
     J *req = NoteNewRequest("hub.set");
     if (req == NULL) {
         return false;
@@ -224,11 +224,8 @@ static bool rearmAttn(void) {
     return NoteRequest(req);
 }
 
-// Call from a thread or the main loop after the ATTN interrupt fires.
-static void handleAttn(void) {
-    rearmAttn(); // re-arm before processing so no change is missed
-
-    // Drain all pending inbound Notes.
+// Read and delete every Note waiting in the inbound Notefile.
+static void drainInbound(void) {
     while (true) {
         J *req = NoteNewRequest("note.get");
         if (req == NULL) {
@@ -250,11 +247,27 @@ static void handleAttn(void) {
         NoteDeleteResponse(rsp);
     }
 }
+
+// Call from a thread or the main loop after the ATTN interrupt fires, and
+// once after the first successful armAttn(). Returns false if re-arming
+// failed: ATTN can't fire again until it is re-armed, so call it again soon.
+static bool handleAttn(void) {
+    bool rearmed = rearmAttn(); // re-arm before processing so no change is missed
+    drainInbound();
+    return rearmed;
+}
 ```
+
+These helpers are `static`, so put them in the same source file as the code that calls them (with the rest of the Notecard code).
+
+At startup, retry `armAttn()` until it succeeds, then call `handleAttn()` once:
+
+- A failed first arm leaves no `files` watch, so without the retry, inbound Notes never raise `ATTN`.
+- Notes already waiting in the Notefile when the watch is armed don't raise `ATTN`; only a later change does. The first `handleAttn()` call reads them.
 
 Notes:
 
-- After the first arm, ALWAYS re-arm with `rearm`, NEVER `arm,files`. Sent while `ATTN` is still `LOW`, `arm,files` briefly pulses `ATTN` high. That rising edge triggers the interrupt again, so a handler that re-arms with `arm,files` wakes itself in a tight loop that floods the Notecard with requests. `ATTN` is still `LOW` whenever the handler runs without an event: after a host-side timeout, or after the host restarts while the Notecard is armed (the Notecard keeps its `card.attn` state across host resets). `rearm` keeps the `files` watch and never pulses, but it drops `seconds`, so restate it.
+- After the first arm, ALWAYS re-arm with `rearm`, NEVER `arm,files`. Sent while `ATTN` is still `LOW`, `arm,files` briefly pulses `ATTN` high. That rising edge triggers the interrupt again, so a handler that re-arms with `arm,files` wakes itself in a tight loop that floods the Notecard with requests. `ATTN` is still `LOW` whenever the handler runs without an event: after a host-side timeout, or after the host restarts while the Notecard is armed (the Notecard keeps its `card.attn` state across host resets). `rearm` keeps the `files` watch and never pulses, but it drops `seconds`, so restate it. (This was checked on Notecard firmware 10.3.1. The `card.attn` API reference says `rearm` keeps `seconds`, but it doesn't.)
 - Because of that pulse, the first `armAttn()` after a host restart can trigger one extra, harmless pass through the handler.
 - Notecard for LoRa doesn't support `rearm`. On LoRa, re-arm with `arm,files` only when the `ATTN` GPIO reads `HIGH` (the event fired), and skip re-arming when it reads `LOW`, because the watch is still armed.
 - To clear all ATTN monitors, send `mode: "disarm,-all"`.

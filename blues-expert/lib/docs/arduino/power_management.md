@@ -366,6 +366,19 @@ Because the host stays alive, this version sends `card.attn` as a request and ch
 
 Every `card.attn` wake condition (timeout, inbound Notes, motion, environment variable changes) works the same way here as with power gating: add the keyword to `mode` alongside `sleep`.
 
+### Inbound Notes on a Sleeping Device
+
+Don't combine deep sleep with the interrupt-driven inbound pattern in the `connectivity` document (`armAttn()`, `rearmAttn()`, `attnISR()`). Both use the one `ATTN` pin, and `LowPower.attachInterruptWakeup()` replaces the `attachInterrupt()` handler on that pin, so the inbound flag is never set. In a sketch that sleeps, the sleep loop is the only `ATTN` user. Add the inbound Notefile to the sleep request in `sleepUntilAttn()`, so a new inbound Note ends the sleep early:
+
+```cpp
+JAddStringToObject(req, "mode", "sleep,files");
+const char *files[] = { INBOUND_QUEUE_NOTEFILE };
+JAddItemToObject(req, "files", JCreateStringArray(files, 1));
+JAddNumberToObject(req, "seconds", seconds);
+```
+
+Notes already waiting when the host goes to sleep don't wake it; only a new one does. So after every wake, whatever woke it, read the inbound Notefile with the `note.get` drain loop from the `connectivity` document, then sleep again. Each sleep request sets up the watch again, so there's nothing to re-arm.
+
 ## Further Reading
 
 Use `docs_search` for "Putting a Host to Sleep Between Sensor Readings", which has full sketches for both patterns, and for "Feather MCU Low Power Management" for the host's own low-power modes.

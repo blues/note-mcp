@@ -33,7 +33,7 @@ With power gating, the host loses power and its RAM while asleep. note-c's `Note
 ```c
 struct {
     int cycles;
-    bool configured; // true once configureNotecard() succeeds
+    bool configured; // true once notecard_configure() succeeds
 } globalState;
 
 // At startup (runs on every wake, because the host cold-boots each time):
@@ -47,7 +47,7 @@ if (!retrieved) {
     memset(&globalState, 0, sizeof(globalState)); // clean boot
 }
 if (!globalState.configured) {
-    globalState.configured = configureNotecard(); // see the connectivity document
+    globalState.configured = notecard_configure(); // see the connectivity document
 }
 
 // ... take readings and add Notes ...
@@ -81,6 +81,19 @@ static bool requestSleep(uint32_t seconds) {
 ```
 
 Every `card.attn` wake condition (timeout, inbound Notes, motion, environment variable changes) works the same way here as with power gating: add the keyword to `mode` alongside `sleep`.
+
+### Inbound Notes on a Sleeping Device
+
+Don't combine deep sleep with the separate interrupt-driven inbound pattern in the `connectivity` document (`armAttn()`, `rearmAttn()`, `handleAttn()`). Both use the one `ATTN` line, so their handlers take each other's wakes. In a device that sleeps, the sleep loop is the only `ATTN` user. Add the inbound Notefile to the sleep request, so a new inbound Note ends the sleep early:
+
+```c
+JAddStringToObject(req, "mode", "sleep,files");
+J *files = JAddArrayToObject(req, "files");
+JAddItemToArray(files, JCreateString(INBOUND_QUEUE_NOTEFILE));
+JAddNumberToObject(req, "seconds", seconds);
+```
+
+Notes already waiting when the host goes to sleep don't wake it; only a new one does. So after every wake, whatever woke it, read the inbound Notefile with `drainInbound()` from the `connectivity` document, then sleep again. Each sleep request sets up the watch again, so there's nothing to re-arm.
 
 ## Further Reading
 

@@ -28,13 +28,19 @@ manifest:
     - name: zephyr
       revision: v4.5.0
       url: https://github.com/zephyrproject-rtos/zephyr
-      import: true
+      import:
+        name-allowlist:
+          - cmsis_6
+          - hal_stm32
     - name: note-zephyr
       path: modules/note-zephyr
+      # main until note-zephyr tags a release with its Zephyr 4.5 fixes
       revision: main
       submodules: true
       url: https://github.com/blues/note-zephyr
 ```
+
+`name-allowlist` limits the modules `west update` fetches to the ones the board needs. `cmsis_6` and `hal_stm32` cover STM32 boards such as the Swan and Cygnet: about 1.5 GB of modules, where `import: true` fetches every vendor's HAL, about 8 GB. For another board, list its HAL module instead of `hal_stm32` (the names are in `zephyr/west.yml`, such as `hal_nordic` or `hal_espressif`). If the build fails because a module is missing, add it to the list and run `west update` again.
 
 `submodules: true` is REQUIRED: note-zephyr pulls in note-c as a git submodule, and the build fails without it. In an existing workspace, add only the `note-zephyr` entry. Then fetch the module:
 
