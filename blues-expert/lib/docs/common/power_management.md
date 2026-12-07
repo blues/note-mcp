@@ -1,6 +1,6 @@
 # Notecard Power Management (note-c)
 
-The section above covers the host side for your SDK. This section covers what the Notecard does, which is the same on every platform.
+Your SDK's power management document covers the host side. This document covers what the Notecard does, which is the same on every platform.
 
 ## Letting the Notecard Decide When the Host Sleeps
 

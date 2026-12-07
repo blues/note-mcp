@@ -100,3 +100,34 @@ func TestHandleFirmwareBestPracticesToolUnknownTypeListsAvailable(t *testing.T) 
 		t.Errorf("expected the available document types in the error, got %q", text)
 	}
 }
+
+func TestBestPracticesSDKWithoutDocs(t *testing.T) {
+	for _, sdk := range []string{"c", "foo"} {
+		result, _, err := HandleFirmwareBestPracticesTool(context.Background(), &mcp.CallToolRequest{}, FirmwareBestPracticesArgs{Sdk: sdk, DocumentType: "templates"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !result.IsError {
+			t.Errorf("sdk %q: expected an error result", sdk)
+		}
+		text := result.Content[0].(*mcp.TextContent).Text
+		if !strings.Contains(text, "has no best-practices documentation") || !strings.Contains(text, "arduino") || !strings.Contains(text, "zephyr") {
+			t.Errorf("sdk %q: unexpected error text %q", sdk, text)
+		}
+	}
+}
+
+func TestFirmwareEntrypointUnknownSDK(t *testing.T) {
+	for _, sdk := range []string{"foo", "../docs/arduino"} {
+		result, _, err := HandleFirmwareEntrypointTool(context.Background(), &mcp.CallToolRequest{}, FirmwareEntrypointArgs{Sdk: sdk})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !result.IsError {
+			t.Errorf("sdk %q: expected an error result", sdk)
+		}
+		if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, "unknown SDK") {
+			t.Errorf("sdk %q: unexpected error text %q", sdk, text)
+		}
+	}
+}

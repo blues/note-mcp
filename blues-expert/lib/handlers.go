@@ -20,7 +20,7 @@ type FirmwareEntrypointArgs struct {
 // FirmwareBestPracticesArgs defines the arguments for the firmware best practices tool
 type FirmwareBestPracticesArgs struct {
 	Sdk          string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: arduino, c, zephyr, python"`
-	DocumentType string `json:"document_type" jsonschema:"The type of documentation to retrieve (e.g., 'best_practices', 'templates', 'debugging', 'connectivity', 'sensors', 'power_management')"`
+	DocumentType string `json:"document_type" jsonschema:"The type of documentation to retrieve (e.g., 'best_practices', 'templates', 'debugging', 'connectivity', 'power_management' ('sensors' is Arduino only))"`
 }
 
 // RequestValidateArgs defines the arguments for the notecard request validation tool
@@ -60,11 +60,12 @@ func HandleFirmwareEntrypointTool(ctx context.Context, request *mcp.CallToolRequ
 
 	// Get the docs
 	docContent, err := docs.ReadFile(indexFile)
-	if err != nil {
+	if err != nil || strings.ContainsAny(sdk, "/\\.") {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Error reading docs: %v", err)},
+				&mcp.TextContent{Text: fmt.Sprintf("Error: unknown SDK '%s'. Valid values are: Arduino, C, Zephyr, Python", args.Sdk)},
 			},
+			IsError: true,
 		}, nil, nil
 	}
 
@@ -90,7 +91,7 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 	if args.DocumentType == "" {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: "Error: document_type parameter is required and cannot be empty. Examples: 'best_practices', 'templates', 'debugging', 'connectivity', 'sensors', 'power_management'"},
+				&mcp.TextContent{Text: "Error: document_type parameter is required and cannot be empty. Examples: 'best_practices', 'templates', 'debugging', 'connectivity', 'power_management' ('sensors' is Arduino only)"},
 			},
 			IsError: true,
 		}, nil, nil
@@ -101,9 +102,18 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 
 	docContent, ok := readBestPracticesDoc(sdk, args.DocumentType)
 	if !ok {
+		types := bestPracticesDocTypes(sdk)
+		if len(types) == 0 {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{
+					&mcp.TextContent{Text: fmt.Sprintf("Error: SDK '%s' has no best-practices documentation. SDKs with documentation: %s. Use the firmware_entrypoint tool for this SDK, and docs_search for anything else.", sdk, strings.Join(bestPracticesSDKs(), ", "))},
+				},
+				IsError: true,
+			}, nil, nil
+		}
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Error: no '%s' documentation for SDK '%s'. Available document types for this SDK: %s.", args.DocumentType, sdk, strings.Join(bestPracticesDocTypes(sdk), ", "))},
+				&mcp.TextContent{Text: fmt.Sprintf("Error: no '%s' documentation for SDK '%s'. Available document types for this SDK: %s.", args.DocumentType, sdk, strings.Join(types, ", "))},
 			},
 			IsError: true,
 		}, nil, nil
@@ -170,6 +180,19 @@ func bestPracticesDocTypes(sdk string) []string {
 	}
 	sort.Strings(types)
 	return types
+}
+
+// bestPracticesSDKs lists the SDKs that have at least one best-practices
+// document type.
+func bestPracticesSDKs() []string {
+	var sdks []string
+	entries, _ := docs.ReadDir("docs")
+	for _, entry := range entries {
+		if entry.IsDir() && entry.Name() != "common" && len(bestPracticesDocTypes(entry.Name())) > 0 {
+			sdks = append(sdks, entry.Name())
+		}
+	}
+	return sdks
 }
 
 // Notecard API Tools

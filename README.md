@@ -40,3 +40,11 @@ make inspect-blues-expert
 ```
 
 If you expose a local server through a tunnel (e.g. ngrok), set `MCP_DISABLE_LOCALHOST_PROTECTION=1`; otherwise the MCP SDK rejects tunneled requests with a 403.
+
+### Firmware docs
+
+`firmware_entrypoint` and `firmware_best_practices` serve the Markdown in `blues-expert/lib/docs/`, embedded at build time, so restart the server after editing it.
+
+- `docs/<sdk>/` holds each SDK's documents: `index.md` is the entrypoint, and every other file is a `document_type`.
+- `docs/common/` holds Notecard-side guidance written against note-c's C API. For SDKs listed in `commonDocSDKs` (`blues-expert/lib/handlers.go`), `firmware_best_practices` returns the SDK's document followed by the shared one.
+- Arduino doesn't use `docs/common/`, so much of its Notecard-side text (templates, connectivity, ATTN, sync) is duplicated between `docs/arduino/` and `docs/common/`. When you fix one copy, check the other.

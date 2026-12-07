@@ -1,6 +1,6 @@
 # Debugging the Notecard (note-c)
 
-The section above covers the host side: how to see note-c's request/response log on your platform. This section covers what the Notecard itself can tell you.
+Your SDK's debugging document covers the host side: how to see note-c's request/response log on your platform. This document covers what the Notecard itself can tell you.
 
 ## Checking Responses
 

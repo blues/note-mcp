@@ -84,7 +84,7 @@ Trace output is emitted ONLY over the Notecard's USB serial port or its `AUX` `R
 
 Instead, tell the user to run trace mode themselves from a terminal connected to the Notecard:
 
-1. Connect the Notecard over USB and open the [In-Browser Terminal](https://blues.dev/terminal), or any serial terminal app (USB: any baud rate, 8N1; `AUX` `RX`/`TX`: 115200 8N1).
+1. Connect the Notecard over USB and open the [In-Browser Terminal](https://dev.blues.io/terminal), or any serial terminal app (USB: any baud rate, 8N1; `AUX` `RX`/`TX`: 115200 8N1).
 2. Enable trace mode with `{"req":"card.trace","mode":"on"}`.
 3. Reproduce the problem, for example by sending `{"req":"hub.sync"}`.
 4. Disable trace mode with `{"req":"card.trace","mode":"off"}`. In the In-Browser Terminal, the **Save History** button downloads the log.
