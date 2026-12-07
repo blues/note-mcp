@@ -34,8 +34,7 @@ manifest:
           - hal_stm32
     - name: note-zephyr
       path: modules/note-zephyr
-      # main until note-zephyr tags a release with its Zephyr 4.5 fixes
-      revision: main
+      revision: v1.4.0
       submodules: true
       url: https://github.com/blues/note-zephyr
 ```
