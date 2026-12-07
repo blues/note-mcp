@@ -24,7 +24,7 @@ note-zephyr's devicetree binding has no `ATTN` property, so describe the GPIO wi
 };
 ```
 
-Configure a rising-edge interrupt on it, and have the callback do nothing but give a semaphore. A thread waits on the semaphore and sends the Notecard requests (`armAttn()` and `handleAttn()` from the [Interrupt-Driven Inbound](#interrupt-driven-inbound-with-the-attn-pin) section below). NEVER send Notecard requests from the GPIO callback: it runs in interrupt context.
+Configure a rising-edge interrupt on it, and have the callback do nothing but give a semaphore. A thread waits on the semaphore and sends the Notecard requests (`armAttn()`, `rearmAttn()`, and `handleAttn()` from the [Interrupt-Driven Inbound](#interrupt-driven-inbound-with-the-attn-pin) section below). NEVER send Notecard requests from the GPIO callback: it runs in interrupt context.
 
 ```c
 #include <zephyr/kernel.h>
@@ -74,7 +74,7 @@ void attn_loop(void)
     while (1) {
         // Wake on ATTN, or check anyway every 10 minutes as a backstop.
         k_sem_take(&attn_sem, K_MINUTES(10));
-        handleAttn(); // re-arms, then drains the inbound Notefile
+        handleAttn(); // re-arms with rearmAttn(), then drains the inbound Notefile
     }
 }
 ```
