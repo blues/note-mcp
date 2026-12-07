@@ -275,6 +275,10 @@ void setup() {
 }
 ```
 
+To send the example's debug output there, declare `serialDebug` as above and change `#define usbSerial Serial` to `#define usbSerial serialDebug`.
+
+On a Notecarrier CX, ALWAYS do this. The CX's onboard STLINK is the host's console. `Serial` is the host's USB port, which isn't connected while the CX's USB-C switch is set to `NC` (Notecard), so output sent to `Serial` never appears.
+
 See the `debugging` document for more detail.
 
 ## Checking Notecard Responses

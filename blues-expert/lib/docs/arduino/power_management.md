@@ -53,7 +53,7 @@ ALWAYS check the result. The first request after boot resets the Notecard interf
 
 ## Power Gating (Notecarrier F)
 
-The `NotePayloadSaveAndSleep()` pattern below uses `card.attn` `sleep` mode to cut power to the host. The Notecarrier F connects `ATTN` to the Feather MCU's `EN` pin, but ONLY when the switch on the back of the Notecarrier F (`FEATHER_EN`) is set to the `N_ATTN` position. ALWAYS tell the user to check this switch. If it is in the other position, the host never loses power, `NotePayloadSaveAndSleep()` returns, and the sketch falls through to the `delay()` at the end of `loop()`.
+The `NotePayloadSaveAndSleep()` pattern below uses `card.attn` `sleep` mode to cut power to the host. The Notecarrier F connects `ATTN` to the Feather MCU's `EN` pin, but ONLY when the switch on the back of the Notecarrier F (`FEATHER_EN`) is set to the `N_ATTN` position. ALWAYS tell the user to check this switch. If it is in the other position, the host never loses power, `NotePayloadSaveAndSleep()` returns, and the sketch falls through to the `delay()` at the end of `loop()`. The debug output then shows `[ERROR] DIDN'T SLEEP` after each `card.attn` request.
 
 Cutting power loses the host's RAM, so the example saves state to the Notecard before sleeping and restores it on wake. Because the host cold-boots on every wake, `setup()` runs every time.
 
@@ -275,8 +275,10 @@ Requirements:
 
 - **Wiring:** jumper the Notecarrier CX's `ATTN` pin to a free interrupt-capable GPIO on the same 16-pin header. This example uses `D5`; change `ATTN_PIN` if `D5` is in use.
 - **Library:** install **STM32duino Low Power** and its dependency **STM32duino RTC** from the Arduino Library Manager. `LowPower.deepSleep()` enters STOP2, and `LowPower.attachInterruptWakeup()` registers the wake pin.
-- **Build setting:** set **Tools > USB support (if available)** to **None**, not `CDC`. With the USB device stack running and no USB host attached (battery power, or the USB-C switch set to `NC`), the USB wakeup interrupt fires continuously and the host leaves STOP2 within a millisecond. If USB serial is needed during bring-up, call `Serial.end()` before `LowPower.deepSleep()` and `Serial.begin()` after it, or log over an STLINK instead (see the `debugging` document).
+- **Build setting:** set **Tools > USB support (if available)** to **None** (`,usb=none` in the FQBN) unless the sketch uses USB serial. The USB device stack isn't needed, and on some setups its wakeup interrupt pulls the host out of STOP2 within a millisecond. If `deepSleep()` returns at once with USB enabled, this is why. If USB serial is needed during bring-up, call `Serial.end()` before `LowPower.deepSleep()` and `Serial.begin()` after it, or log over the STLINK instead (see the `debugging` document).
 - **UART logging:** if logging over a UART, flush it and wait about 10 ms before sleeping. Entering STOP2 with a pending TX interrupt makes `deepSleep()` return immediately.
+- **Timekeeping:** `millis()` stops counting in STOP2, so it measures awake time only. For wall-clock time, ask the Notecard (`card.time`).
+- **Uploading:** the default upload method can't connect while the host is in STOP2. Use `upload_method=swdMethod`, which connects under reset (see step 5 of the Recommended Workflow in the `firmware_entrypoint` document).
 
 ```cpp
 #include <Notecard.h>

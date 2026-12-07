@@ -106,7 +106,7 @@ On battery-powered devices, PREFER `voutbound` and `vinbound` over fixed `outbou
 
 For the battery state to be correct, tell the Notecard what powers it with `card.voltage` `mode`: a preset such as `"lipo"`, `"l91"`, or `"alkaline"`, or a custom string of descending `state:voltage` thresholds such as `"usb:4.6;high:4.2;normal:3.6;low:3.1;dead:0"`. Use `api_docs` for the full list of presets.
 
-To return to fixed intervals, send `"-"` for `voutbound` or `vinbound`. Voltage-variable values are not supported on Notecard for LoRa or Notecard XP; use fixed `outbound`/`inbound` there.
+To return to fixed intervals, send `"-"` for `voutbound` or `vinbound`; a `hub.set` that sets `outbound` and `inbound` also clears them. Voltage-variable values are not supported on Notecard for LoRa or Notecard XP; use fixed `outbound`/`inbound` there.
 
 ## Forcing an Immediate Sync
 
