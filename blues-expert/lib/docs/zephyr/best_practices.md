@@ -35,7 +35,6 @@ target_sources(app PRIVATE src/main.c src/notecard.c)
 `prj.conf`:
 
 ```ini
-CONFIG_NEWLIB_LIBC=y # Required by note-c
 CONFIG_BLUES_NOTECARD=y
 CONFIG_BLUES_NOTEHUB_PRODUCT_UID="" # Ask the user for their ProductUID
 
@@ -238,7 +237,8 @@ int main(void)
 - Both send calls free the request, even on failure. Never use or free it afterwards.
 - `NoteRequest()` returns `false` if the request could not be sent or the reply has an `err` field. Check a reply from `NoteRequestResponse()` with `NoteResponseError(rsp)`, which is also `true` for `NULL`, then free it with `NoteDeleteResponse(rsp)` on every path.
 - `NoteNewRequest()`, `JCreateObject()`, and `JAddObjectToObject()` return `NULL` when note-c's heap is exhausted. Check before using the result. All the send calls accept `NULL`.
-- `NoteRequest()` and `NoteRequestResponse()` already retry a request that fails with an ordinary I/O error. The exception is the first request after boot, which also resets the Notecard interface: if that reset fails, the call returns an `{io}` error at once. That is why `main()` retries `notecard_configure()` until it succeeds. `NoteRequestWithRetry(req, timeoutSeconds)` and `NoteRequestResponseWithRetry(req, timeoutSeconds)` are an alternative for requests that must succeed: they keep retrying I/O failures until the timeout lapses.
+- `NoteRequest()` and `NoteRequestResponse()` already retry a request that fails with an `{io}` error, such as a timeout or a bad CRC. On note-zephyr's I2C transport, a bus error (`i2c: Unable to transmit data to the Notecard`, `i2c: Unable to initate read from the Notecard`) is NOT tagged `{io}`, so it fails the request without a retry; it is rare and transient. Check every result, and let the next pass of the loop try again, rather than treating one failure as fatal.
+- The first request after boot is another exception. It also resets the Notecard interface, and if that reset fails, the call returns an `{io}` error at once. That is why `main()` retries `notecard_configure()` until it succeeds. `NoteRequestWithRetry(req, timeoutSeconds)` and `NoteRequestResponseWithRetry(req, timeoutSeconds)` are an alternative for requests that must succeed: they keep retrying `{io}` failures until the timeout lapses, so they don't cover the I2C bus errors above either.
 - note-c's `NoteAdd(target, body, urgent)` is a shortcut for a simple `note.add`.
 
 ## Threads and Interrupts

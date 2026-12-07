@@ -12,6 +12,7 @@ Collect the following from the user BEFORE writing any code. Do not guess these 
 
 - **REQUIRED: ProductUID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the firmware will build and run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://dev.blues.io/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding. It goes in `CONFIG_BLUES_NOTEHUB_PRODUCT_UID`; never make one up.
 - **Board.** The Zephyr board the application runs on, which sets the board name for `west build -b` and the node labels in the overlay. Do not assume one. Blues sells the Swan (`swan_r5`) and the Cygnet (`cygnet`), plus the Notecarrier CX, whose onboard STM32 host is the Cygnet's MCU. Any Zephyr board with an I2C bus or UART wired to a Notecard works, though. The Notecarrier only matters for power management, so ask about it at that step (step 7 below).
+- **On a Notecarrier CX**, build for `cygnet`; Zephyr has no CX board, and the CX's host is the Cygnet's STM32L433. The Notecard is on the host's I2C1 (`&feather_i2c`, also `&i2c1`), and I2C is the only option: the Notecard's serial port isn't connected to the host. The Zephyr console appears on the STLINK's virtual COM port at 115200.
 - **Connection interface.** Default to I2C. If serial, ask which UART.
 - **Sensors and data.** What the user wants to measure, and the specific sensor parts.
 - **Sync cadence.** How often data must reach Notehub, and how quickly the device must act on commands or environment variable changes sent from Notehub. Also ask whether the device is battery-powered, and if so, the battery type. Together these determine the `hub.set` `mode` and sync intervals: `voutbound`/`vinbound` for battery-powered devices, otherwise `outbound`/`inbound`.
@@ -47,7 +48,6 @@ west discovers note-zephyr automatically from its `zephyr/module.yml`, so nothin
 Two pieces of configuration are needed: Kconfig options in `prj.conf`, and a devicetree node that describes how the Notecard is connected.
 
 ```ini
-CONFIG_NEWLIB_LIBC=y # Required by note-c
 CONFIG_BLUES_NOTECARD=y
 
 # The Notehub project's ProductUID. Ask the user for the value.
@@ -57,6 +57,8 @@ CONFIG_BLUES_NOTEHUB_PRODUCT_UID=""
 CONFIG_LOG=y
 CONFIG_BLUES_NOTECARD_LOGGING=y
 ```
+
+Do not add `CONFIG_NEWLIB_LIBC=y`, even though older examples include it. Current Zephyr SDKs ship picolibc only, so the option only produces a Kconfig warning, and note-c works with picolibc.
 
 `CONFIG_BLUES_NOTEHUB_PRODUCT_UID` makes the ProductUID available to code as a string constant. note-zephyr does NOT send it to the Notecard; pass it in a `hub.set` request. If the build prints a `Product UID is not set` warning, it is empty.
 

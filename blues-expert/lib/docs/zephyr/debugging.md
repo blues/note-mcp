@@ -11,7 +11,7 @@ CONFIG_LOG=y
 CONFIG_BLUES_NOTECARD_LOGGING=y
 ```
 
-The output appears on the board's Zephyr console as info-level messages from the `note_debug` log module.
+The output appears on the board's Zephyr console from the `note_debug` log module, one line per request or response at info level. note-c's own warnings and errors appear at warning and error level. Lines longer than 512 characters are truncated and end in `...(truncated)`.
 
 For production, quiet the request/response output by calling note-c's `NoteSetLogLevel(NOTE_C_LOG_LEVEL_WARN)` at startup, or turn note-c's output off with `CONFIG_BLUES_NOTECARD_LOGGING=n`.
 
@@ -27,6 +27,8 @@ Log the application's own messages with Zephyr logging (`LOG_MODULE_REGISTER()`,
 - For serial, the UART's `current-speed` is `9600`, and TX and RX are crossed between the board and the Notecard.
 
 If responses contain the error `a valid interface must be selected`, note-zephyr never set up the connection. Either no Notecard node was found at build time, or the I2C bus or UART wasn't ready at startup.
+
+**An occasional request fails with `i2c: Unable to ...`.** That is an I2C bus error (a NACK), which note-c does not retry on note-zephyr. Rare ones are transient; check results and try again on the next pass. Frequent ones point to wiring, pull-ups, or another device misbehaving on the bus.
 
 **Only the first request after boot fails.** The first request also resets the Notecard interface, and a failed reset is not retried. Retry startup configuration until it succeeds (see `best_practices`).
 
