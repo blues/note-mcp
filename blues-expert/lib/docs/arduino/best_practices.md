@@ -6,7 +6,7 @@ When creating a new Arduino project, there are a few best practices to follow to
 
 - The project or sketch should be in a directory of the same name as the project, e.g. 'app/app.ino' (this is required for the Arduino CLI to work correctly)
 - Create a 'README.md' in the same directory as the sketch, e.g. 'app/README.md'. This should contain a description of the project, along with instruction for how to connect any sensors to the Notecard.
-- Unless the user says otherwise, assume they are using a Blues Feather MCU (e.g. Swan) and Notecarrier-F. If they are using a Notecarrier-CX (which has its own onboard STM32 host), note that power management works differently (see the `power_management` document). Where sensors are concerned, always default to using the I2C interface, if possible.
+- Do not assume a host board or Notecarrier. Ask the user (see the requirements in the `firmware_entrypoint` document). Where sensors are concerned, always default to using the I2C interface, if possible.
 
 ## Requirements
 

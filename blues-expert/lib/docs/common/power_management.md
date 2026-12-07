@@ -4,7 +4,7 @@ The section above covers the host side for your SDK. This section covers what th
 
 ## Letting the Notecard Decide When the Host Sleeps
 
-The Notecard can decide when the host sleeps and wakes. The host sends a `card.attn` request with `mode: "sleep"` and `seconds`; the Notecard pulls its `ATTN` pin `LOW`, then raises it again after `seconds` (or on another wake condition, such as `"sleep,motion"`, `"sleep,env"`, or `"sleep,files"` with a `files` array). What `ATTN` is wired to on the host side determines what "sleep" means, so ALWAYS confirm the carrier board first:
+The Notecard can decide when the host sleeps and wakes. The host sends a `card.attn` request with `mode: "sleep"` and `seconds`; the Notecard pulls its `ATTN` pin `LOW`, then raises it again after `seconds` (or on another wake condition, such as `"sleep,motion"`, `"sleep,env"`, or `"sleep,files"` with a `files` array). What `ATTN` is wired to on the host side determines what "sleep" means, so ALWAYS ask the user which Notecarrier they use first (or, for other hardware, how `ATTN` is wired to the host), then pick the matching row:
 
 | Mechanism | Wire `ATTN` to | While asleep | Use with |
 | --------- | -------------- | ------------ | -------- |

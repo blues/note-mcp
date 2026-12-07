@@ -22,7 +22,7 @@ arduino-cli lib install "Blues Wireless Notecard"
 Collect the following from the user BEFORE writing any code. Do not guess these — ask if they are not already known.
 
 - **REQUIRED: Product UID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the firmware will build and run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://blues.dev/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding.
-- **Hardware.** The host MCU and carrier board. Default to the Blues Swan (Feather) + Notecarrier-F unless the user says otherwise. Confirm the carrier board, as the power management pattern differs: on a Notecarrier-F the Notecard can power the host off, while on a Notecarrier-CX (onboard STM32 host) the host must deep-sleep and be woken by `ATTN`.
+- **Host MCU.** The board the sketch runs on, which sets the Arduino board package and FQBN. Do not assume one. Blues sells the Swan and the Cygnet, plus the Notecarrier CX, whose onboard STM32 host uses the Cygnet board definition. Any Arduino-compatible board can drive a Notecard, though. The Notecarrier only matters for power management, so ask about it at that step (step 7 below).
 - **Connection interface.** Default to I2C for the Notecard unless the user needs serial. If serial, ask which UART/port.
 - **Sensors and data.** What the user wants to measure, and the specific sensor parts. Prefer I2C sensors with an Adafruit Arduino library where possible.
 - **Sync cadence.** How often data must reach Notehub. Also ask how quickly the device must act on commands or environment variable changes sent from Notehub. Also ask whether the device is battery-powered, and if so, the battery type. Together these determine the `hub.set` `mode` and sync intervals: `voutbound`/`vinbound` for battery-powered devices, otherwise `outbound`/`inbound`.
@@ -37,7 +37,7 @@ Work through these steps in order. Each step names the `document_type` to retrie
 4. **Add sensors.** Retrieve `sensors` for wiring and reading common I2C parts.
 5. **Confirm it works with debug output.** Retrieve `debugging` for serial output, logging, watching syncs, and Notecard trace mode. Verify the device is producing events in Notehub before optimising anything.
 6. **Tune connectivity.** Retrieve `connectivity` to switch to `periodic` mode, set the sync intervals to match the user's cadence (voltage-variable `voutbound`/`vinbound` on battery power), force syncs when needed, and receive inbound data.
-7. **Optimise for power — last.** Only after the sketch is confirmed working, ask the user if they want to reduce power consumption, then retrieve `power_management`.
+7. **Optimise for power — last.** Only after the sketch is confirmed working, ask the user if they want to reduce power consumption. If they do, ask which Notecarrier they use (the Notecarrier F and CX each have a specific pattern) or, for other hardware, how the Notecard's `ATTN` pin is wired to the host. Then retrieve `power_management`.
 
 Throughout: validate every Notecard request with the `api_validate` tool, and use `docs_search` for anything not covered here.
 

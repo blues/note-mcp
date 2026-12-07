@@ -5,7 +5,7 @@
 - One Zephyr application directory, containing `CMakeLists.txt`, `prj.conf`, a board overlay in `boards/<board>.overlay` (or `app.overlay`), and `src/`.
 - ALL Notecard code goes in `src/notecard.c` with its declarations in `src/notecard.h`. `main.c` only orchestrates.
 - A `README.md` in the application directory describing the project, the board, how the Notecard and any sensors are wired, and how to build and flash it.
-- Assume a Blues Swan (`swan_r5`) on a Notecarrier F, connected over I2C, unless the user says otherwise.
+- Do not assume a board or Notecarrier. Ask the user (see the requirements in the `firmware_entrypoint` document). Default to connecting the Notecard over I2C.
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Example Application
 
-This example configures the Notecard, defines a template, and adds a Note with two readings every 60 seconds. It uses the Notecard's own temperature sensor and supply voltage as stand-ins for real sensors.
+This example configures the Notecard, defines a template, and adds a Note with two readings every 60 seconds. Only the overlay is board-specific. It uses the Notecard's own temperature sensor and supply voltage as stand-ins for real sensors.
 
 `CMakeLists.txt`:
 
@@ -43,7 +43,7 @@ CONFIG_LOG=y
 CONFIG_BLUES_NOTECARD_LOGGING=y
 ```
 
-`boards/swan_r5.overlay` (Notecard on the Feather I2C bus):
+`boards/swan_r5.overlay`, for a Blues Swan with the Notecard on its Feather I2C bus. For another board, name the file `boards/<board>.overlay` and use that board's I2C node label (see `firmware_entrypoint`):
 
 ```dts
 &feather_i2c {

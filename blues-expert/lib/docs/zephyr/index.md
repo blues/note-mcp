@@ -11,7 +11,7 @@ Use this document to orient yourself, then follow the [Recommended Workflow](#re
 Collect the following from the user BEFORE writing any code. Do not guess these — ask if they are not already known.
 
 - **REQUIRED: ProductUID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the firmware will build and run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://dev.blues.io/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding. It goes in `CONFIG_BLUES_NOTEHUB_PRODUCT_UID`; never make one up.
-- **Board and carrier.** The Zephyr board name (for `west build -b`) and how the Notecard is connected. Default to the Blues Swan (`swan_r5`) on a Notecarrier F unless the user says otherwise. Confirm the carrier board, as the power management pattern differs: on a Notecarrier F the Notecard can power the host off, while on a Notecarrier CX (onboard STM32 host) the host must deep-sleep and be woken by `ATTN`.
+- **Board.** The Zephyr board the application runs on, which sets the board name for `west build -b` and the node labels in the overlay. Do not assume one. Blues sells the Swan (`swan_r5`) and the Cygnet (`cygnet`), plus the Notecarrier CX, whose onboard STM32 host is the Cygnet's MCU. Any Zephyr board with an I2C bus or UART wired to a Notecard works, though. The Notecarrier only matters for power management, so ask about it at that step (step 7 below).
 - **Connection interface.** Default to I2C. If serial, ask which UART.
 - **Sensors and data.** What the user wants to measure, and the specific sensor parts.
 - **Sync cadence.** How often data must reach Notehub, and how quickly the device must act on commands or environment variable changes sent from Notehub. Also ask whether the device is battery-powered, and if so, the battery type. Together these determine the `hub.set` `mode` and sync intervals: `voutbound`/`vinbound` for battery-powered devices, otherwise `outbound`/`inbound`.
@@ -99,7 +99,7 @@ For serial, place the node inside the UART and set the UART's speed to 9600 baud
 };
 ```
 
-Replace `i2c1` and `uart1` with the board's node labels. Boards with a Feather header, such as the Blues Swan, also provide `feather_i2c` and `feather_serial`. If the Notecard's I2C address was changed, update both `reg` and the unit address after `@`.
+Replace `i2c1` and `uart1` with the board's node labels. Boards with a Feather header, such as the Blues Swan and Cygnet, also provide `feather_i2c` and `feather_serial`. If the Notecard's I2C address was changed, update both `reg` and the unit address after `@`.
 
 ## Recommended Workflow
 
@@ -111,7 +111,7 @@ Work through these steps in order. Each step names the `document_type` to retrie
 4. **Add sensors.** Prefer the Zephyr sensor API and in-tree drivers where they exist. Use `docs_search` for Notecard-specific sensor questions.
 5. **Confirm it works with debug output.** Retrieve `debugging` for note-c's log, troubleshooting a connection that never reaches the Notecard, watching syncs, and Notecard trace mode. Verify the device is producing events in Notehub before optimising anything.
 6. **Tune connectivity.** Retrieve `connectivity` to switch to `periodic` mode, set the sync intervals to match the user's cadence (voltage-variable `voutbound`/`vinbound` on battery power), force syncs when needed, and receive inbound data, including interrupt-driven inbound with `ATTN`.
-7. **Optimise for power — last.** Only after the application is confirmed working, ask the user if they want to reduce power consumption, then retrieve `power_management`.
+7. **Optimise for power — last.** Only after the application is confirmed working, ask the user if they want to reduce power consumption. If they do, ask which Notecarrier they use (the Notecarrier F and CX each have a specific pattern) or, for other hardware, how the Notecard's `ATTN` pin is wired to the host. Then retrieve `power_management`.
 
 Throughout: validate every Notecard request with the `api_validate` tool, and use `docs_search` for anything not covered here.
 
