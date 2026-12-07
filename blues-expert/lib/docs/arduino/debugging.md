@@ -97,7 +97,7 @@ Trace output is for debugging only; its format is not standardized and can chang
 
 ## Debugging Over the STLinkV3
 
-On boards where the USB serial port is not available, such as the Blues Swan or Cygnet connected to an STLINK-V3MINI, or the Notecarrier CX, you can route debug output over the STLINK's virtual COM port. On the CX, this is the only console: `Serial` is the host's USB port, which isn't connected while the CX's USB-C switch is set to `NC`.
+On boards where the USB serial port is not available, you can connect an STLINK-V3MINI and route debug output over its virtual COM port. This works on the Blues Swan and Cygnet, and on the Notecarrier CX through its debug connector. On the CX, `Serial` is the host's USB port, which isn't connected while the CX's USB-C switch is set to `NC` (Notecard), so an STLINK is the way to see output in that position.
 
 ```cpp
 Uart serialDebug(PIN_VCP_RX, PIN_VCP_TX); // `HardwareSerial` on 2.x STM32 cores
