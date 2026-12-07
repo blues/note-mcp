@@ -48,7 +48,7 @@ func CreateFirmwareBestPracticesTool() *mcp.Tool {
 				},
 				"document_type": {
 					Type:        "string",
-					Description: "The type of documentation to retrieve (e.g., 'best_practices', 'templates', 'debugging', 'connectivity', 'sensors', 'power_management')",
+					Description: "The type of documentation to retrieve: 'best_practices', 'templates', 'debugging', 'connectivity', or 'power_management' ('sensors' is Arduino only). Not every SDK has every type; the firmware_entrypoint document for the SDK lists the ones to use, and an unknown type returns the available list.",
 				},
 			},
 			Required: []string{"sdk", "document_type"},

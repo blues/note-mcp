@@ -39,16 +39,18 @@ This is equivalent to the JSON request:
     "new_vals": true,
     "temperature": 14.1,
     "humidity": 11,
-    "pump_state": "-"
+    "pump_state": "0"
   }
 }
 ```
+
+`TSTRINGV` is the string `"0"`. Any non-empty string marks a string field, so a hand-written JSON template can use `"-"` or similar instead.
 
 The Notecard responds to `note.template` with a single `bytes` field, indicating the number of bytes that will be transmitted to Notehub, per note, before compression.
 
 ```json
 {
-  "bytes": 40
+  "bytes": 27
 }
 ```
 
@@ -204,7 +206,7 @@ If the file provided has an active template, it will be returned in a response b
     "new_vals": true,
     "temperature": 14.1,
     "humidity": 11,
-    "pump_state": "-"
+    "pump_state": "0"
   },
   "template": true
 }
@@ -335,10 +337,10 @@ JAddStringToObject(body, "pump_state", "off");
 notecard.sendRequest(req);
 ```
 
-When adding Notes to a Notefile with an active template, the following JSON object is returned by the Notecard:
+When adding Notes to a Notefile with an active template, the Notecard confirms the template was applied, and `total` gives the number of Notes in the Notefile waiting to sync:
 
 ```json
-{ "template": true }
+{ "template": true, "total": 1 }
 ```
 
 Notefiles with an active template validate each Note upon a `note.add` request. If any value in the Note body does not adhere to the template, an error is returned. For instance, the following Note includes a float for the humidity, which was specified in the template as an integer.
@@ -355,14 +357,14 @@ JAddStringToObject(body, "pump_state", "off");
 
 J *rsp = notecard.requestAndResponse(req);
 if (notecard.responseError(rsp)) {
-    // e.g. "error adding note: integer expected because of template"
+    // e.g. "error adding note: integer expected because of template {template-incompatible}"
 }
 notecard.deleteResponse(rsp);
 ```
 
 ```json
 {
- "err": "error adding note: integer expected because of template"
+ "err": "error adding note: integer expected because of template {template-incompatible}"
 }
 ```
 

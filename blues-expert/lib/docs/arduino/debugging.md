@@ -52,6 +52,8 @@ Print your application's own log messages directly to the same debug stream you 
 
 Arduino's `print()`/`println()` do NOT support printf-style format specifiers. Print each part separately, or format into a buffer with `snprintf()` and print the buffer. Some board cores also provide `Serial.printf()`, but it is not available everywhere.
 
+To print a floating-point value, use `print(value, digits)`, as above, not `%f`. Many cores, including the STM32 core used by the Swan and Cygnet, link newlib-nano by default, where `snprintf()` leaves `%f` out of the output.
+
 Do NOT use `notecard.logDebug()` or `notecard.logDebugf()`. They are deprecated since note-arduino v1.5.4.
 
 ## Watching Sync Activity
@@ -82,7 +84,7 @@ Trace output is emitted ONLY over the Notecard's USB serial port or its `AUX` `R
 
 Instead, tell the user to run trace mode themselves from a terminal connected to the Notecard:
 
-1. Connect the Notecard over USB and open the [In-Browser Terminal](https://blues.dev/terminal), or any serial terminal app (USB: any baud rate, 8N1; `AUX` `RX`/`TX`: 115200 8N1).
+1. Connect the Notecard over USB and open the [In-Browser Terminal](https://dev.blues.io/terminal), or any serial terminal app (USB: any baud rate, 8N1; `AUX` `RX`/`TX`: 115200 8N1).
 2. Enable trace mode with `{"req":"card.trace","mode":"on"}`.
 3. Reproduce the problem, for example by sending `{"req":"hub.sync"}`.
 4. Disable trace mode with `{"req":"card.trace","mode":"off"}`. In the In-Browser Terminal, the **Save History** button downloads the log.
@@ -95,7 +97,7 @@ Trace output is for debugging only; its format is not standardized and can chang
 
 ## Debugging Over the STLinkV3
 
-On boards where the USB serial port is not available, such as the Blues Swan or Cygnet connected to an STLINK-V3MINI, you can route debug output over the STLINK's virtual COM port:
+On boards where the USB serial port is not available, you can connect an STLINK-V3MINI and route debug output over its virtual COM port. This works on the Blues Swan and Cygnet, and on the Notecarrier CX through its debug connector. On the CX, `Serial` is the host's USB port, which isn't connected while the CX's USB-C switch is set to `NC` (Notecard), so an STLINK is the way to see output in that position.
 
 ```cpp
 Uart serialDebug(PIN_VCP_RX, PIN_VCP_TX); // `HardwareSerial` on 2.x STM32 cores

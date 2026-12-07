@@ -106,7 +106,7 @@ On battery-powered devices, PREFER `voutbound` and `vinbound` over fixed `outbou
 
 For the battery state to be correct, tell the Notecard what powers it with `card.voltage` `mode`: a preset such as `"lipo"`, `"l91"`, or `"alkaline"`, or a custom string of descending `state:voltage` thresholds such as `"usb:4.6;high:4.2;normal:3.6;low:3.1;dead:0"`. Use `api_docs` for the full list of presets.
 
-To return to fixed intervals, send `"-"` for `voutbound` or `vinbound`. Voltage-variable values are not supported on Notecard for LoRa or Notecard XP; use fixed `outbound`/`inbound` there.
+To return to fixed intervals, send `"-"` for `voutbound` or `vinbound`; a `hub.set` that sets `outbound` and `inbound` also clears them. Voltage-variable values are not supported on Notecard for LoRa or Notecard XP; use fixed `outbound`/`inbound` there.
 
 ## Forcing an Immediate Sync
 
@@ -189,6 +189,7 @@ Arm the interrupt in `setup()` to fire when a specific inbound Notefile is modif
 ```cpp
 #define ATTN_INPUT_PIN 5 // any interrupt-capable GPIO on the host
 #define INBOUND_QUEUE_NOTEFILE "my-inbound.qi"
+#define ATTN_TIMEOUT_SECONDS 120 // also wake at least every 2 min; 0 = no timeout
 
 // Set by the ISR, read by loop(). MUST be volatile — it is shared with an
 // interrupt context (see the best_practices document).
@@ -198,21 +199,44 @@ void attnISR() {
     attnInterruptOccurred = true; // do nothing else in the ISR
 }
 
-void armAttn() {
-    attnInterruptOccurred = false;
+bool armAttn() {
     J *req = notecard.newRequest("card.attn");
+    if (req == NULL) {
+        return false;
+    }
     JAddStringToObject(req, "mode", "arm,files");
     const char *files[] = { INBOUND_QUEUE_NOTEFILE };
     JAddItemToObject(req, "files", JCreateStringArray(files, 1));
-    JAddNumberToObject(req, "seconds", 120); // also wake at least every 2 min; 0 = no timeout
-    notecard.sendRequest(req);
+    JAddNumberToObject(req, "seconds", ATTN_TIMEOUT_SECONDS);
+    return notecard.sendRequest(req);
+}
+
+// Re-arm after the first arm. Unlike "arm,files", "rearm" never pulses ATTN,
+// and it keeps the files watch, but it drops "seconds", so restate it.
+void rearmAttn() {
+    attnInterruptOccurred = false;
+    J *req = notecard.newRequest("card.attn");
+    if (req != NULL) {
+        JAddStringToObject(req, "mode", "rearm");
+        JAddNumberToObject(req, "seconds", ATTN_TIMEOUT_SECONDS);
+    }
+    if (req == NULL || !notecard.sendRequest(req)) {
+        // ATTN can't fire again until it is re-armed, so leave the flag set
+        // and let the next pass through loop() try again.
+        attnInterruptOccurred = true;
+    }
 }
 
 void setup() {
     // ... notecard.begin() and hub.set as usual ...
     pinMode(ATTN_INPUT_PIN, INPUT);
     attachInterrupt(digitalPinToInterrupt(ATTN_INPUT_PIN), attnISR, RISING);
-    armAttn();
+    while (!armAttn()) {
+        delay(1000); // without a files watch, inbound Notes never raise ATTN
+    }
+    // Notes already waiting when the watch is armed don't raise ATTN, so
+    // have loop() read them once now.
+    attnInterruptOccurred = true;
 }
 ```
 
@@ -223,7 +247,7 @@ void loop() {
     if (!attnInterruptOccurred) {
         return; // or sleep / do other non-blocking work
     }
-    armAttn(); // re-arm before processing so no change is missed
+    rearmAttn(); // re-arm before processing so no change is missed
 
     // Drain all pending inbound Notes.
     while (true) {
@@ -248,7 +272,9 @@ void loop() {
 
 Notes:
 
-- Re-arming with `arm,files` is non-idempotent (it briefly pulls `ATTN` high, then low again). To re-arm using the values from the initial arm without restating them, use `mode: "rearm"` instead.
+- After the first arm, ALWAYS re-arm with `rearm`, NEVER `arm,files`. Sent while `ATTN` is still `LOW`, `arm,files` briefly pulses `ATTN` high. That rising edge triggers the interrupt again, so a handler that re-arms with `arm,files` wakes itself in a tight loop that floods the Notecard with requests. `ATTN` is still `LOW` whenever the handler runs without an event: after a host-side timeout, or after the host restarts while the Notecard is armed (the Notecard keeps its `card.attn` state across host resets). `rearm` keeps the `files` watch and never pulses, but it drops `seconds`, so restate it. (This was checked on Notecard firmware 10.3.1. The `card.attn` API reference says `rearm` keeps `seconds`, but it doesn't.)
+- Because of that pulse, the first `armAttn()` after a host restart can trigger one extra, harmless pass through the handler.
+- Notecard for LoRa doesn't support `rearm`. On LoRa, re-arm with `arm,files` only when the `ATTN` GPIO reads `HIGH` (the event fired), and skip re-arming when it reads `LOW`, because the watch is still armed.
 - To clear all ATTN monitors, send `mode: "disarm,-all"`.
 - `card.attn` requires a physical wire from the Notecard `ATTN` pin to the chosen host GPIO. `ATTN` can watch many other events too (motion, location fixes, environment-variable changes, USB power); use `docs_search` or the `api_docs` tool for the full `mode` list.
 

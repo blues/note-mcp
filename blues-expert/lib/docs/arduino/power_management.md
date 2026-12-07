@@ -1,6 +1,6 @@
 # Arduino Notecard Power Management
 
-The Notecard can decide when the host sleeps and wakes. The host sends a `card.attn` request with `mode: "sleep"` and `seconds`; the Notecard pulls its `ATTN` pin `LOW`, then raises it again after `seconds` (or on another wake condition, such as `"sleep,motion"`, `"sleep,env"`, or `"sleep,files"` with a `files` array). What `ATTN` is wired to on the host side determines what "sleep" means, so ALWAYS confirm the carrier board first:
+The Notecard can decide when the host sleeps and wakes. The host sends a `card.attn` request with `mode: "sleep"` and `seconds`; the Notecard pulls its `ATTN` pin `LOW`, then raises it again after `seconds` (or on another wake condition, such as `"sleep,motion"`, `"sleep,env"`, or `"sleep,files"` with a `files` array). What `ATTN` is wired to on the host side determines what "sleep" means, so ALWAYS ask the user which Notecarrier they use first (or, for other hardware, how `ATTN` is wired to the host), then pick the matching row:
 
 | Mechanism | Wire `ATTN` to | While asleep | Use with |
 | --------- | -------------- | ------------ | -------- |
@@ -53,7 +53,7 @@ ALWAYS check the result. The first request after boot resets the Notecard interf
 
 ## Power Gating (Notecarrier F)
 
-The `NotePayloadSaveAndSleep()` pattern below uses `card.attn` `sleep` mode to cut power to the host. The Notecarrier F connects `ATTN` to the Feather MCU's `EN` pin, but ONLY when the switch on the back of the Notecarrier F (`FEATHER_EN`) is set to the `N_ATTN` position. ALWAYS tell the user to check this switch. If it is in the other position, the host never loses power, `NotePayloadSaveAndSleep()` returns, and the sketch falls through to the `delay()` at the end of `loop()`.
+The `NotePayloadSaveAndSleep()` pattern below uses `card.attn` `sleep` mode to cut power to the host. The Notecarrier F connects `ATTN` to the Feather MCU's `EN` pin, but ONLY when the switch on the back of the Notecarrier F (`FEATHER_EN`) is set to the `N_ATTN` position. ALWAYS tell the user to check this switch. If it is in the other position, the host never loses power, `NotePayloadSaveAndSleep()` returns, and the sketch falls through to the `delay()` at the end of `loop()`. The debug output then shows `[ERROR] DIDN'T SLEEP` after each `card.attn` request.
 
 Cutting power loses the host's RAM, so the example saves state to the Notecard before sleeping and restores it on wake. Because the host cold-boots on every wake, `setup()` runs every time.
 
@@ -275,8 +275,10 @@ Requirements:
 
 - **Wiring:** jumper the Notecarrier CX's `ATTN` pin to a free interrupt-capable GPIO on the same 16-pin header. This example uses `D5`; change `ATTN_PIN` if `D5` is in use.
 - **Library:** install **STM32duino Low Power** and its dependency **STM32duino RTC** from the Arduino Library Manager. `LowPower.deepSleep()` enters STOP2, and `LowPower.attachInterruptWakeup()` registers the wake pin.
-- **Build setting:** set **Tools > USB support (if available)** to **None**, not `CDC`. With the USB device stack running and no USB host attached (battery power, or the USB-C switch set to `NC`), the USB wakeup interrupt fires continuously and the host leaves STOP2 within a millisecond. If USB serial is needed during bring-up, call `Serial.end()` before `LowPower.deepSleep()` and `Serial.begin()` after it, or log over an STLINK instead (see the `debugging` document).
+- **Build setting:** set **Tools > USB support (if available)** to **None** (`,usb=none` in the FQBN) unless the sketch uses USB serial. The USB device stack isn't needed, and on some setups its wakeup interrupt pulls the host out of STOP2 within a millisecond. If `deepSleep()` returns at once with USB enabled, this is why. If USB serial is needed during bring-up, call `Serial.end()` before `LowPower.deepSleep()` and `Serial.begin()` after it, or log over the STLINK instead (see the `debugging` document).
 - **UART logging:** if logging over a UART, flush it and wait about 10 ms before sleeping. Entering STOP2 with a pending TX interrupt makes `deepSleep()` return immediately.
+- **Timekeeping:** `millis()` stops counting in STOP2, so it measures awake time only. For wall-clock time, ask the Notecard (`card.time`).
+- **Uploading:** the default upload method can't connect while the host is in STOP2. Use `upload_method=swdMethod`, which connects under reset (see step 5 of the Recommended Workflow in the `firmware_entrypoint` document).
 
 ```cpp
 #include <Notecard.h>
@@ -363,6 +365,19 @@ void loop()
 Because the host stays alive, this version sends `card.attn` as a request and checks the result. In the power-gating version the host loses power right away and cannot receive a response.
 
 Every `card.attn` wake condition (timeout, inbound Notes, motion, environment variable changes) works the same way here as with power gating: add the keyword to `mode` alongside `sleep`.
+
+### Inbound Notes on a Sleeping Device
+
+Don't combine deep sleep with the interrupt-driven inbound pattern in the `connectivity` document (`armAttn()`, `rearmAttn()`, `attnISR()`). Both use the one `ATTN` pin, and `LowPower.attachInterruptWakeup()` replaces the `attachInterrupt()` handler on that pin, so the inbound flag is never set. In a sketch that sleeps, the sleep loop is the only `ATTN` user. Add the inbound Notefile to the sleep request in `sleepUntilAttn()`, so a new inbound Note ends the sleep early:
+
+```cpp
+JAddStringToObject(req, "mode", "sleep,files");
+const char *files[] = { INBOUND_QUEUE_NOTEFILE };
+JAddItemToObject(req, "files", JCreateStringArray(files, 1));
+JAddNumberToObject(req, "seconds", seconds);
+```
+
+Notes already waiting when the host goes to sleep don't wake it; only a new one does. So after every wake, whatever woke it, read the inbound Notefile with the `note.get` drain loop from the `connectivity` document, then sleep again. Each sleep request sets up the watch again, so there's nothing to re-arm.
 
 ## Further Reading
 

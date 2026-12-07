@@ -6,7 +6,7 @@ When creating a new Arduino project, there are a few best practices to follow to
 
 - The project or sketch should be in a directory of the same name as the project, e.g. 'app/app.ino' (this is required for the Arduino CLI to work correctly)
 - Create a 'README.md' in the same directory as the sketch, e.g. 'app/README.md'. This should contain a description of the project, along with instruction for how to connect any sensors to the Notecard.
-- Unless the user says otherwise, assume they are using a Blues Feather MCU (e.g. Swan) and Notecarrier-F. If they are using a Notecarrier-CX (which has its own onboard STM32 host), note that power management works differently (see the `power_management` document). Where sensors are concerned, always default to using the I2C interface, if possible.
+- Do not assume a host board or Notecarrier. Ask the user (see the requirements in the `firmware_entrypoint` document). Where sensors are concerned, always default to using the I2C interface, if possible.
 
 ## Requirements
 
@@ -234,7 +234,11 @@ void loop()
     {
         JAddBoolToObject(req, "sync", true);
         J *body = JAddObjectToObject(req, "body");
-        if (body != NULL)
+        if (body == NULL)
+        {
+            JDelete(req); // never sent, so free it here
+        }
+        else
         {
             if (haveTemperature)
             {
@@ -245,8 +249,19 @@ void loop()
                 JAddNumberToObject(body, "voltage", voltage);
             }
             JAddNumberToObject(body, "count", eventCounter);
+
+            // Read the response so a rejected Note (for example, a template
+            // mismatch) is reported with the Notecard's reason.
+            J *rsp = notecard.requestAndResponse(req);
+            if (notecard.responseError(rsp))
+            {
+#ifdef usbSerial
+                usbSerial.print("note.add failed: ");
+                usbSerial.println(rsp ? JGetString(rsp, "err") : "no response");
+#endif
+            }
+            notecard.deleteResponse(rsp);
         }
-        notecard.sendRequest(req);
     }
 
     // Delay between samples
@@ -274,6 +289,10 @@ void setup() {
     notecard.begin();
 }
 ```
+
+To send the example's debug output there, declare `serialDebug` as above and change `#define usbSerial Serial` to `#define usbSerial serialDebug`.
+
+On a Notecarrier CX, `Serial` is the host's own USB port, which reaches the CX's USB-C connector only while the USB-C switch is set to `HST`. With the switch at `NC` (Notecard), output sent to `Serial` never appears. Then use an STLINK (such as an STLINK-V3MINI) connected to the CX's debug connector, and send output to its virtual COM port as shown here.
 
 See the `debugging` document for more detail.
 
