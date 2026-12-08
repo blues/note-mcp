@@ -130,6 +130,7 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 // a best-practices document is the SDK's own file (if any) followed by the
 // shared, note-c based file in docs/common (if any).
 var commonDocSDKs = map[string]bool{
+	"c":      true,
 	"zephyr": true,
 }
 

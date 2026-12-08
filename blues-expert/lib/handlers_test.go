@@ -72,17 +72,37 @@ func TestBestPracticesDocTypes(t *testing.T) {
 	}
 }
 
-func TestEveryZephyrWorkflowDocTypeResolves(t *testing.T) {
-	index, err := docs.ReadFile("docs/zephyr/index.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
-		if !strings.Contains(string(index), "`"+docType+"`") {
-			t.Errorf("zephyr index does not mention %q", docType)
+func TestEveryWorkflowDocTypeResolves(t *testing.T) {
+	for _, sdk := range []string{"c", "zephyr"} {
+		index, err := docs.ReadFile("docs/" + sdk + "/index.md")
+		if err != nil {
+			t.Fatal(err)
 		}
-		if _, ok := readBestPracticesDoc("zephyr", docType); !ok {
-			t.Errorf("zephyr index mentions %q but it does not resolve", docType)
+		for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
+			if !strings.Contains(string(index), "`"+docType+"`") {
+				t.Errorf("%s index does not mention %q", sdk, docType)
+			}
+			if _, ok := readBestPracticesDoc(sdk, docType); !ok {
+				t.Errorf("%s index mentions %q but it does not resolve", sdk, docType)
+			}
+		}
+	}
+}
+
+func TestReadBestPracticesDocCCombinesSDKAndCommon(t *testing.T) {
+	for _, tc := range []struct{ docType, sdkHeading, commonHeading string }{
+		{"connectivity", "# C (note-c) Notecard Connectivity", "# Notecard Connectivity (note-c)"},
+		{"debugging", "# C (note-c) Notecard Debugging", "# Debugging the Notecard (note-c)"},
+		{"power_management", "# C (note-c) Notecard Power Management", "# Notecard Power Management (note-c)"},
+	} {
+		content, ok := readBestPracticesDoc("c", tc.docType)
+		if !ok {
+			t.Fatalf("expected c %s documentation", tc.docType)
+		}
+		sdkIdx := strings.Index(content, tc.sdkHeading)
+		commonIdx := strings.Index(content, tc.commonHeading)
+		if sdkIdx < 0 || commonIdx < 0 || sdkIdx > commonIdx {
+			t.Errorf("c %s: expected the c section before the common section, got sdk=%d common=%d", tc.docType, sdkIdx, commonIdx)
 		}
 	}
 }
@@ -102,7 +122,7 @@ func TestHandleFirmwareBestPracticesToolUnknownTypeListsAvailable(t *testing.T) 
 }
 
 func TestBestPracticesSDKWithoutDocs(t *testing.T) {
-	for _, sdk := range []string{"c", "foo"} {
+	for _, sdk := range []string{"foo"} {
 		result, _, err := HandleFirmwareBestPracticesTool(context.Background(), &mcp.CallToolRequest{}, FirmwareBestPracticesArgs{Sdk: sdk, DocumentType: "templates"})
 		if err != nil {
 			t.Fatal(err)
@@ -111,7 +131,7 @@ func TestBestPracticesSDKWithoutDocs(t *testing.T) {
 			t.Errorf("sdk %q: expected an error result", sdk)
 		}
 		text := result.Content[0].(*mcp.TextContent).Text
-		if !strings.Contains(text, "has no best-practices documentation") || !strings.Contains(text, "arduino") || !strings.Contains(text, "zephyr") {
+		if !strings.Contains(text, "has no best-practices documentation") || !strings.Contains(text, "arduino") || !strings.Contains(text, "c, ") || !strings.Contains(text, "zephyr") {
 			t.Errorf("sdk %q: unexpected error text %q", sdk, text)
 		}
 	}

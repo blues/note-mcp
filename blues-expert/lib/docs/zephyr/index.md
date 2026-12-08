@@ -20,13 +20,21 @@ Collect the following from the user BEFORE writing any code. Do not guess these 
 
 ## Installing note-zephyr
 
-List note-zephyr in the application's west manifest. To start a new workspace, save this as `west.yml` in the application's directory and run `west init -l <app-dir>`:
+List note-zephyr in the application's west manifest, pinned to a release tag rather than a branch. Find the tags of the latest releases of Zephyr and note-zephyr, as GitHub marks them (not pre-releases or drafts):
+
+```bash
+for repo in zephyrproject-rtos/zephyr blues/note-zephyr; do
+  echo "$repo: $(curl -sI https://github.com/$repo/releases/latest | sed -n 's|^[Ll]ocation: .*/tag/||p' | tr -d '\r')"
+done
+```
+
+To start a new workspace, save this as `west.yml` in the application's directory, with those tags as the two `revision` values, and run `west init -l <app-dir>`:
 
 ```yaml
 manifest:
   projects:
     - name: zephyr
-      revision: v4.5.0
+      revision: <latest Zephyr tag>
       url: https://github.com/zephyrproject-rtos/zephyr
       import:
         name-allowlist:
@@ -34,7 +42,7 @@ manifest:
           - hal_stm32
     - name: note-zephyr
       path: modules/note-zephyr
-      revision: v1.4.0
+      revision: <latest note-zephyr tag>
       submodules: true
       url: https://github.com/blues/note-zephyr
 ```
