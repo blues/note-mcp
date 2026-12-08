@@ -10,7 +10,7 @@ Collect the following from the user BEFORE writing any code. Do not guess these 
 
 - **REQUIRED: ProductUID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the program will run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://dev.blues.io/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding. Never make one up.
 - **Host and connection.** The computer the program runs on, and how the Notecard is connected to it:
-  - **A Raspberry Pi with a Notecarrier Pi.** I2C works without changing any switches. Serial goes through the Notecard's `AUX` port (see [Raspberry Pi With a Notecarrier Pi](#raspberry-pi-with-a-notecarrier-pi)). Ask which Raspberry Pi model.
+  - **A Raspberry Pi with a Notecarrier Pi.** I2C works without changing any switches. Serial goes through the Notecard's `AUX` port (see [Raspberry Pi With a Notecarrier Pi](#raspberry-pi-with-a-notecarrier-pi)). Ask which Raspberry Pi model: it decides how reliable I2C is.
   - **USB.** A Notecarrier's USB port, connected to any computer. Ask for the port name: on Linux, usually `/dev/ttyACM0`; on macOS, `/dev/cu.usbmodem...` (the Notecard's port often ends in `NOTE1`); on Windows, `COMn`.
   - **Other wiring.** Which I2C bus (`/dev/i2c-N`) or UART device the Notecard is on.
 - **Debug output.** Where the user reads the program's output, such as an SSH session or the systemd journal. note-python's request/response log goes to standard output.
@@ -58,7 +58,19 @@ sudo reboot
 
 The Notecarrier Pi wires the Pi's UART to the Notecard's `AUX` port, not its main serial port, so it runs at **115200** baud, not the 9600 used elsewhere. On a Raspberry Pi 5, that UART is `/dev/ttyAMA0`: `/dev/serial0` is the Pi 5's separate debug UART connector, and the Notecard doesn't answer there. On earlier models, use `/dev/serial0`.
 
-Blues recommends serial for production on a Notecarrier Pi, because Raspberry Pi I2C controllers have a history of problems with the clock stretching the Notecard can use (see the [Notecarrier Pi datasheet](https://dev.blues.io/datasheets/notecarrier-datasheet/notecarrier-pi-v2-0/)). Start with I2C if the user hasn't chosen; switch to serial if I2C requests fail.
+### I2C Reliability Depends on the Raspberry Pi Model
+
+The Notecard can stretch the I2C clock, to signal that it needs more time. How reliable I2C is depends on how the Pi's I2C controller handles that:
+
+- **Raspberry Pi 4 and earlier** (including the Zero and Zero 2 W): the I2C controller on GPIO 2 and 3, which the Notecarrier Pi uses, has a hardware bug with clock stretching. I2C can fail intermittently, with corrupted replies, I/O errors, and resets.
+- **Raspberry Pi 5**: its I2C controller handles clock stretching correctly, and I2C with the Notecard is reliable on a current Raspberry Pi OS. Early Raspberry Pi 5 kernels had I2C timing bugs, so update Raspberry Pi OS if I2C fails.
+
+Serial doesn't use clock stretching, and Blues recommends it for production on a Notecarrier Pi (see the [FAQ](https://dev.blues.io/support/frequently-asked-questions/#why-am-i-getting-i2c-errors-with-the-notecarrier-pi-on-a-raspberry-pi)). Use I2C by default anyway, because it needs no switch or UART changes, and do the following:
+
+1. **Find the model.** Run `cat /proc/device-tree/model` on the Pi, or ask the user.
+2. **On a Raspberry Pi 4 or earlier, tell the user before writing code** that I2C can be unreliable on this model, and that serial avoids the problem. Start with I2C unless the user chooses serial.
+3. **Run the I2C check** in `debugging` once the Notecard answers, on any model. If any request shows a problem, recommend switching to serial and explain why. On a Raspberry Pi 5, suggest updating Raspberry Pi OS (`sudo apt update && sudo apt full-upgrade`, then a reboot) and rerunning the check first.
+4. **Keep watching the log.** The same symptoms during normal running (listed in `debugging`) mean the same thing: recommend serial. Resets just after the Notecard itself restarts are expected and don't count.
 
 The user needs to be in the `i2c` group for I2C, `dialout` for serial, and `gpio` for `ATTN`. The first user Raspberry Pi OS creates is in all three.
 
@@ -66,7 +78,7 @@ The user needs to be in the `i2c` group for I2C, `dialout` for serial, and `gpio
 
 Work through these steps in order. Each step names the `document_type` to retrieve from the `firmware_best_practices` tool (pass `sdk: python`).
 
-1. **Set up the connection.** Install note-python as above, and turn on the interface the Notecard uses. Confirm the Notecard is reachable (for I2C, `i2cdetect` shows `17`) before writing the application. Add a `README.md` describing the project, the hardware, how to wire any sensors, and how to install and run it.
+1. **Set up the connection.** Install note-python as above, and turn on the interface the Notecard uses. Confirm the Notecard is reachable (for I2C, `i2cdetect` shows `17`) before writing the application. For I2C on a Raspberry Pi, run the I2C check in `debugging` too (see [I2C Reliability Depends on the Raspberry Pi Model](#i2c-reliability-depends-on-the-raspberry-pi-model)). Add a `README.md` describing the project, the hardware, how to wire any sensors, and how to install and run it.
 2. **Write the initial integration** in `notecard_app.py` (the Notecard requests) and `main.py` (opening the Notecard and the main loop). Start in `continuous` mode with a `duration` of 15 minutes, and add `"sync": True` to each `note.add`, for easy debugging. Retrieve `best_practices` for the complete example, how requests fail, and how to open the Notecard on each connection. **Read this first.**
 3. **Use Note templates** for every Notefile to minimise bandwidth. Retrieve `templates`. ALWAYS use templates for Notes.
 4. **Add sensors.** Prefer the sensor vendor's Python driver where one exists. Use `docs_search` for Notecard-specific sensor questions.

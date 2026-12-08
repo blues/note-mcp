@@ -27,6 +27,7 @@ Most problems show up first as a failed request. Send every request through `req
 | ----- | ------- |
 | `Failed to reset Notecard.` when opening the port | Nothing that answers like a Notecard is on that port or I2C bus. Check the wiring, port name, and that the Notecard is powered. |
 | `Failed to reset Notecard.` or `Failed to transact with Notecard.` from a request | The Notecard stopped answering, and note-python's retries ran out. On USB, the cable may have been unplugged; see the SDK document for reopening the port. |
+| A JSON error from a request, such as `Expecting value: line 1 column 1 (char 0)` | The reply was corrupted between the Notecard and the host, and note-python raised instead of retrying. Once is harmless; repeatedly, on I2C, the bus is unreliable (see the SDK document). |
 | `... {template-incompatible}` | A `note.add` body doesn't match the Notefile's template, for example a `float` in an integer field (see `templates`). |
 | `no notes available {note-noexist}` | `note.get` found no Notes: the inbound queue is empty. |
 | `unknown or unsupported request type ... {not-supported}` | The request name is wrong, or this Notecard's firmware doesn't support it. Check it with `api_docs`. |
