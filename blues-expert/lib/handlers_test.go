@@ -81,7 +81,7 @@ func TestBestPracticesDocTypes(t *testing.T) {
 }
 
 func TestPythonSDKsUsePythonCommon(t *testing.T) {
-	for _, sdk := range []string{"python", "circuitpython"} {
+	for _, sdk := range []string{"python"} {
 		for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
 			content, ok := readBestPracticesDoc(sdk, docType)
 			if !ok {

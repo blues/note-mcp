@@ -132,10 +132,9 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 // best-practices document is the SDK's own file (if any) followed by the
 // shared file (if any).
 var commonDocDirs = map[string]string{
-	"c":             "common",
-	"zephyr":        "common",
-	"python":        "python-common",
-	"circuitpython": "python-common",
+	"c":      "common",
+	"zephyr": "common",
+	"python": "python-common",
 }
 
 // isCommonDocDir reports whether a folder in docs holds shared documents

@@ -1,6 +1,6 @@
 # Getting Started
 
-note-python is the official Python library for communicating with the Notecard over I2C, serial, or USB. This document covers note-python on CPython: Linux (including the Raspberry Pi), macOS, and Windows. For CircuitPython or MicroPython on a microcontroller, use `sdk: circuitpython` instead.
+note-python is the official Python library for communicating with the Notecard over I2C, serial, or USB. This document covers note-python on CPython: Linux (including the Raspberry Pi), macOS, and Windows. It doesn't cover CircuitPython or MicroPython on a microcontroller; use `docs_search` for those.
 
 Use this document to orient yourself, then follow the [Recommended Workflow](#recommended-workflow) below, pulling in detailed guidance from the `firmware_best_practices` tool (pass `sdk: python`) as each step calls for it.
 

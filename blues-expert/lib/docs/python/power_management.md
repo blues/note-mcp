@@ -11,4 +11,4 @@ What does apply is the Notecard's own power use:
 - On a Notecarrier Pi, the `SERIAL TXRX` switch holds the Notecard's `AUX_EN` pin high, which keeps the Notecard out of its lowest-power modes. If the Notecard's power use matters, connect over I2C with the switch `OFF`.
 - Remove `debug=True` from `OpenI2C()` or `OpenSerial()`.
 
-If the whole device runs from a battery, the host computer usually uses far more power than the Notecard. Reducing that, for example with a microcontroller host instead (see the `circuitpython`, `c`, `arduino`, or `zephyr` SDKs), saves more than any Notecard setting.
+If the whole device runs from a battery, the host computer usually uses far more power than the Notecard. Reducing that, for example with a microcontroller host instead (see the `c`, `arduino`, or `zephyr` SDKs), saves more than any Notecard setting.
