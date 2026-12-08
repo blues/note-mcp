@@ -20,11 +20,11 @@ Collect the following from the user BEFORE writing any code. Do not guess these 
 
 ## Installing note-zephyr
 
-List note-zephyr in the application's west manifest, pinned to a release tag rather than a branch. Find the latest release tags of Zephyr and note-zephyr:
+List note-zephyr in the application's west manifest, pinned to a release tag rather than a branch. Find the tags of the latest releases of Zephyr and note-zephyr, as GitHub marks them (not pre-releases or drafts):
 
 ```bash
 for repo in zephyrproject-rtos/zephyr blues/note-zephyr; do
-  echo "$repo: $(git ls-remote --tags --refs --sort=-v:refname https://github.com/$repo 'v*' | grep -v -- -rc | head -1 | sed 's|.*/||')"
+  echo "$repo: $(curl -sI https://github.com/$repo/releases/latest | sed -n 's|^[Ll]ocation: .*/tag/||p' | tr -d '\r')"
 done
 ```
 
