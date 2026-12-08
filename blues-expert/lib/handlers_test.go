@@ -47,7 +47,9 @@ func TestReadBestPracticesDocArduinoIgnoresCommon(t *testing.T) {
 func TestReadBestPracticesDocRejectsUnknownAndPaths(t *testing.T) {
 	for _, tc := range []struct{ sdk, docType string }{
 		{"zephyr", "nonexistent"},
-		{"python", "templates"},
+		{"python", "sensors"},
+		{"python-common", "templates"},
+		{"common", "templates"},
 		{"zephyr", "../arduino/templates"},
 		{"../docs/arduino", "templates"},
 	} {
@@ -67,8 +69,41 @@ func TestBestPracticesDocTypes(t *testing.T) {
 	if slices.Contains(zephyr, "index") {
 		t.Error("index should not be listed as a document type")
 	}
-	if python := bestPracticesDocTypes("python"); slices.Contains(python, "templates") {
-		t.Errorf("python should not get common document types, got %v", python)
+	if arduino := bestPracticesDocTypes("arduino"); slices.Contains(arduino, "debugging") && !slices.Contains(arduino, "sensors") {
+		t.Errorf("arduino should only get its own document types, got %v", arduino)
+	}
+	python := bestPracticesDocTypes("python")
+	for _, want := range []string{"best_practices", "connectivity", "debugging", "power_management", "templates"} {
+		if !slices.Contains(python, want) {
+			t.Errorf("python document types %v missing %q", python, want)
+		}
+	}
+}
+
+func TestPythonSDKsUsePythonCommon(t *testing.T) {
+	for _, sdk := range []string{"python", "circuitpython"} {
+		for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
+			content, ok := readBestPracticesDoc(sdk, docType)
+			if !ok {
+				t.Errorf("expected %s %s documentation", sdk, docType)
+				continue
+			}
+			if strings.Contains(content, "(note-c)") || strings.Contains(content, "```c\n") {
+				t.Errorf("%s %s should not include the note-c sections", sdk, docType)
+			}
+		}
+	}
+	content, _ := readBestPracticesDoc("python", "templates")
+	if !strings.Contains(content, "```python") {
+		t.Error("expected the Python templates document for python")
+	}
+}
+
+func TestCommonDirsAreNotSDKs(t *testing.T) {
+	for _, sdk := range bestPracticesSDKs() {
+		if isCommonDocDir(sdk) {
+			t.Errorf("shared folder %q listed as an SDK", sdk)
+		}
 	}
 }
 

@@ -126,18 +126,33 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 	}, nil, nil
 }
 
-// commonDocSDKs lists the SDKs that call note-c's C API directly. For these,
-// a best-practices document is the SDK's own file (if any) followed by the
-// shared, note-c based file in docs/common (if any).
-var commonDocSDKs = map[string]bool{
-	"c":      true,
-	"zephyr": true,
+// commonDocDirs maps an SDK to the folder of documents it shares with other
+// SDKs: docs/common for the SDKs that call note-c's C API directly, and
+// docs/python-common for the SDKs that use note-python. For these SDKs, a
+// best-practices document is the SDK's own file (if any) followed by the
+// shared file (if any).
+var commonDocDirs = map[string]string{
+	"c":             "common",
+	"zephyr":        "common",
+	"python":        "python-common",
+	"circuitpython": "python-common",
+}
+
+// isCommonDocDir reports whether a folder in docs holds shared documents
+// rather than an SDK's.
+func isCommonDocDir(name string) bool {
+	for _, dir := range commonDocDirs {
+		if dir == name {
+			return true
+		}
+	}
+	return false
 }
 
 // readBestPracticesDoc returns the content for an SDK's document type, and
 // whether any content was found.
 func readBestPracticesDoc(sdk, docType string) (string, bool) {
-	if strings.ContainsAny(sdk, "/\\.") || strings.ContainsAny(docType, "/\\.") {
+	if strings.ContainsAny(sdk, "/\\.") || strings.ContainsAny(docType, "/\\.") || isCommonDocDir(sdk) {
 		return "", false
 	}
 
@@ -145,8 +160,8 @@ func readBestPracticesDoc(sdk, docType string) (string, bool) {
 	if content, err := docs.ReadFile(fmt.Sprintf("docs/%s/%s.md", sdk, docType)); err == nil {
 		parts = append(parts, strings.TrimSpace(string(content)))
 	}
-	if commonDocSDKs[sdk] {
-		if content, err := docs.ReadFile(fmt.Sprintf("docs/common/%s.md", docType)); err == nil {
+	if dir, ok := commonDocDirs[sdk]; ok {
+		if content, err := docs.ReadFile(fmt.Sprintf("docs/%s/%s.md", dir, docType)); err == nil {
 			parts = append(parts, strings.TrimSpace(string(content)))
 		}
 	}
@@ -160,8 +175,8 @@ func readBestPracticesDoc(sdk, docType string) (string, bool) {
 func bestPracticesDocTypes(sdk string) []string {
 	seen := map[string]bool{}
 	dirs := []string{"docs/" + sdk}
-	if commonDocSDKs[sdk] {
-		dirs = append(dirs, "docs/common")
+	if dir, ok := commonDocDirs[sdk]; ok {
+		dirs = append(dirs, "docs/"+dir)
 	}
 	for _, dir := range dirs {
 		entries, err := docs.ReadDir(dir)
@@ -189,7 +204,7 @@ func bestPracticesSDKs() []string {
 	var sdks []string
 	entries, _ := docs.ReadDir("docs")
 	for _, entry := range entries {
-		if entry.IsDir() && entry.Name() != "common" && len(bestPracticesDocTypes(entry.Name())) > 0 {
+		if entry.IsDir() && !isCommonDocDir(entry.Name()) && len(bestPracticesDocTypes(entry.Name())) > 0 {
 			sdks = append(sdks, entry.Name())
 		}
 	}
