@@ -108,7 +108,7 @@ func TestCommonDirsAreNotSDKs(t *testing.T) {
 }
 
 func TestEveryWorkflowDocTypeResolves(t *testing.T) {
-	for _, sdk := range []string{"c", "zephyr"} {
+	for _, sdk := range []string{"c", "zephyr", "python"} {
 		index, err := docs.ReadFile("docs/" + sdk + "/index.md")
 		if err != nil {
 			t.Fatal(err)
