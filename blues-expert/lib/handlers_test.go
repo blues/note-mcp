@@ -81,7 +81,7 @@ func TestBestPracticesDocTypes(t *testing.T) {
 }
 
 func TestPythonSDKsUsePythonCommon(t *testing.T) {
-	for _, sdk := range []string{"python"} {
+	for _, sdk := range []string{"python", "circuitpython"} {
 		for _, docType := range []string{"best_practices", "templates", "debugging", "connectivity", "power_management"} {
 			content, ok := readBestPracticesDoc(sdk, docType)
 			if !ok {
@@ -108,7 +108,7 @@ func TestCommonDirsAreNotSDKs(t *testing.T) {
 }
 
 func TestEveryWorkflowDocTypeResolves(t *testing.T) {
-	for _, sdk := range []string{"c", "zephyr", "python"} {
+	for _, sdk := range []string{"c", "zephyr", "python", "circuitpython"} {
 		index, err := docs.ReadFile("docs/" + sdk + "/index.md")
 		if err != nil {
 			t.Fatal(err)
