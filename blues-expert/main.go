@@ -158,8 +158,9 @@ func servePublicSSEStream(w http.ResponseWriter, r *http.Request) {
 // serverInstructions is sent to clients at initialization.
 const serverInstructions = "This MCP server provides expert guidance on building with the Blues Notecard: writing Notecard firmware, checking Notecard API requests, and searching the Blues documentation. " +
 	"When writing firmware, start with the 'firmware_entrypoint' tool, and validate every Notecard request you write with the 'api_validate' tool. Otherwise, use the 'docs_search' tool to search the Blues documentation. " +
-	"It pairs with the Notehub MCP server (https://mcp.notehub.io/mcp), which works with the user's own Notehub projects: finding a project's ProductUID, confirming a device's events are arriving, and managing devices, routes and environment variables. " +
-	"Use the two together when a task spans the device and the cloud, and if Notehub MCP isn't connected, suggest that the user add it."
+	"It pairs well with the optional Notehub MCP server (https://mcp.notehub.io/mcp), which works with the user's own Notehub projects. " +
+	"Once firmware is sending Notes, use Notehub MCP, if it's connected, to confirm they reach Notehub; it can also find a project's ProductUID and manage devices, routes and environment variables. " +
+	"If it isn't connected, carry on without it and suggest that the user add it."
 
 // newServer creates the MCP server and registers its tools.
 func newServer(logger *slog.Logger) *mcp.Server {

@@ -8,9 +8,9 @@ Blues hosts the server at `https://mcp.blues.io/expert/mcp`. It's public and nee
 
 ## Using it with Notehub MCP
 
-Blues Expert covers the device side: Notecard firmware, Notecard API requests and the Blues documentation. [Notehub MCP](https://dev.blues.io/tools-and-sdks/generative-ai-tools/notehub-mcp/) (`https://mcp.notehub.io/mcp`) covers the cloud side: your Notehub projects, devices and events. Install both, and an agent can write firmware with Blues Expert, then use Notehub MCP to find your project's ProductUID and confirm the device's events arrive.
+Blues Expert covers the device side: Notecard firmware, Notecard API requests and the Blues documentation. [Notehub MCP](https://dev.blues.io/tools-and-sdks/generative-ai-tools/notehub-mcp/) (`https://mcp.notehub.io/mcp`) covers the cloud side: your Notehub projects, devices and events. Blues Expert works on its own, but with both installed, an agent can write firmware with Blues Expert, then use Notehub MCP to confirm the device's Notes reach Notehub.
 
-The server instructions tell agents about the pairing, and suggest adding Notehub MCP when it isn't connected.
+The server instructions and each SDK's getting-started guide recommend this check once the firmware is sending Notes. When Notehub MCP isn't connected, they have the agent ask the user to check Notehub and suggest adding Notehub MCP.
 
 ## Tools
 
