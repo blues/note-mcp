@@ -14,12 +14,12 @@ import (
 
 // FirmwareEntrypointArgs defines the arguments for the firmware entrypoint tool
 type FirmwareEntrypointArgs struct {
-	Sdk string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: Arduino, C, Zephyr, Python"`
+	Sdk string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: Arduino, C, Zephyr, Python, CircuitPython"`
 }
 
 // FirmwareBestPracticesArgs defines the arguments for the firmware best practices tool
 type FirmwareBestPracticesArgs struct {
-	Sdk          string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: arduino, c, zephyr, python"`
+	Sdk          string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: arduino, c, zephyr, python, circuitpython"`
 	DocumentType string `json:"document_type" jsonschema:"The type of documentation to retrieve (e.g., 'best_practices', 'templates', 'debugging', 'connectivity', 'power_management' ('sensors' is Arduino only))"`
 }
 
@@ -48,7 +48,7 @@ func HandleFirmwareEntrypointTool(ctx context.Context, request *mcp.CallToolRequ
 	if args.Sdk == "" {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: "Error: SDK parameter is required and cannot be empty. Valid values are: Arduino, C, Zephyr, Python"},
+				&mcp.TextContent{Text: "Error: SDK parameter is required and cannot be empty. Valid values are: Arduino, C, Zephyr, Python, CircuitPython"},
 			},
 			IsError: true,
 		}, nil, nil
@@ -63,7 +63,7 @@ func HandleFirmwareEntrypointTool(ctx context.Context, request *mcp.CallToolRequ
 	if err != nil || strings.ContainsAny(sdk, "/\\.") {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Error: unknown SDK '%s'. Valid values are: Arduino, C, Zephyr, Python", args.Sdk)},
+				&mcp.TextContent{Text: fmt.Sprintf("Error: unknown SDK '%s'. Valid values are: Arduino, C, Zephyr, Python, CircuitPython", args.Sdk)},
 			},
 			IsError: true,
 		}, nil, nil
@@ -82,7 +82,7 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 	if args.Sdk == "" {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: "Error: SDK parameter is required and cannot be empty. Valid values are: arduino, c, zephyr, python"},
+				&mcp.TextContent{Text: "Error: SDK parameter is required and cannot be empty. Valid values are: arduino, c, zephyr, python, circuitpython"},
 			},
 			IsError: true,
 		}, nil, nil
@@ -132,9 +132,10 @@ func HandleFirmwareBestPracticesTool(ctx context.Context, request *mcp.CallToolR
 // best-practices document is the SDK's own file (if any) followed by the
 // shared file (if any).
 var commonDocDirs = map[string]string{
-	"c":      "common",
-	"zephyr": "common",
-	"python": "python-common",
+	"c":             "common",
+	"zephyr":        "common",
+	"python":        "python-common",
+	"circuitpython": "python-common",
 }
 
 // isCommonDocDir reports whether a folder in docs holds shared documents

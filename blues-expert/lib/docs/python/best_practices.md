@@ -1,6 +1,6 @@
 # Python (CPython) Notecard Best Practices
 
-The shared section below covers how Notecard requests fail and the complete Notecard module, `notecard_app.py`. This section covers the main program on Linux, macOS, and Windows: opening the Notecard on each kind of connection, and the main loop.
+The shared section below covers sending requests and checking their replies, and the complete Notecard module, `notecard_app.py`. This section covers the main program on Linux, macOS, and Windows: opening the Notecard on each kind of connection, and the main loop.
 
 ## Project Structure
 

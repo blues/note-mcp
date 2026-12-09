@@ -15,12 +15,13 @@ func CreateFirmwareEntrypointTool() *mcp.Tool {
 			Properties: map[string]*jsonschema.Schema{
 				"sdk": {
 					Type:        "string",
-					Description: "The sdk to use for the firmware project. Must be one of: Arduino, C, Zephyr, Python",
+					Description: "The sdk to use for the firmware project. Must be one of: Arduino, C, Zephyr, Python, CircuitPython",
 					Enum: []any{
 						"Arduino",
 						"C",
 						"Zephyr",
 						"Python",
+						"CircuitPython",
 					},
 				},
 			},
@@ -38,12 +39,13 @@ func CreateFirmwareBestPracticesTool() *mcp.Tool {
 			Properties: map[string]*jsonschema.Schema{
 				"sdk": {
 					Type:        "string",
-					Description: "The SDK to use for the firmware project. Must be one of: arduino, c, zephyr, python",
+					Description: "The SDK to use for the firmware project. Must be one of: arduino, c, zephyr, python, circuitpython",
 					Enum: []any{
 						"arduino",
 						"c",
 						"zephyr",
 						"python",
+						"circuitpython",
 					},
 				},
 				"document_type": {
