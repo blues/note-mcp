@@ -43,7 +43,7 @@ If the `CIRCUITPY` drive and the console are both missing, the board is stuck, o
 
 ## When Requests Fail
 
-`request()` prints `Notecard request <name> failed: <error>`. On CircuitPython, a request that got no reply fails about 40 seconds after it was sent, with `Failed to acquire I2C lock.`, and the next request works (see `best_practices`). If that happens repeatedly, check the bus with the scan above, and if a BME280 is connected, see Sharing the I2C Bus in `best_practices`. Any other error came from the Notecard itself: see the table in the shared section below.
+`request()` prints `Notecard request <name> failed: <error>`. On CircuitPython, a request that got no reply fails about 40 seconds after it was sent, with `Failed to acquire I2C lock.`, and the next request works (see `best_practices`). If that happens repeatedly, check the bus with the scan above, and if the Notecard reads a device on the same bus, such as a BME280 or a Mojo, see Sharing the I2C Bus in `best_practices`. Any other error came from the Notecard itself: see the table in the shared section below.
 
 ## Trace Mode on a Notecarrier F
 

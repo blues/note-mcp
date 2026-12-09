@@ -89,7 +89,9 @@ bme280 = adafruit_bme280.Adafruit_BME280_I2C(board.I2C())
 
 CircuitPython has no threads, so sensor reads and Notecard requests never overlap. note-python and the Adafruit drivers also lock the bus for each transfer.
 
-The Notecard can also act as an I2C controller on the same bus. If a BME280 is connected at `0x77` (for example, on a Notecarrier F's Qwiic connector), `card.temp` reads it, and its reply includes `humidity` and `pressure`. While the Notecard reads the sensor, it stops answering on the bus for a moment. On a Swan with a Notecarrier F, about one `card.temp` request in 15 got no reply when the Notecard read a BME280, and none did without it. If `card.temp` requests fail with a BME280 on the bus, or the application reads the BME280 itself, stop the Notecard acting as a controller. Add this request to `configure()`; the setting persists:
+The Notecard can also act as an I2C controller on the same bus, to read some devices itself: for example, a BME280 sensor for `card.temp`, or a Blues Mojo for `card.power`. While it does, it stops answering on the bus for a moment, so a request sent then can get no reply and fail (see [When a Request Fails](#when-a-request-fails)).
+
+If requests fail now and then on a bus where the Notecard reads one of these devices, and the application doesn't need the Notecard's readings from it, stop the Notecard acting as a controller. Add this request to `configure()`; the setting persists:
 
 ```python
 req = {"req": "card.io"}
@@ -98,7 +100,7 @@ if request(nCard, req) is None:
     return False
 ```
 
-`{"req": "card.io", "mode": "i2c-master-enable"}` undoes it.
+The Notecard then no longer reads any device on the bus, so readings that come from them, such as a Mojo's in `card.power`, stop updating. `{"req": "card.io", "mode": "i2c-master-enable"}` undoes it.
 
 ## Memory
 
