@@ -155,6 +155,34 @@ func servePublicSSEStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// serverInstructions is sent to clients at initialization.
+const serverInstructions = "This MCP server provides expert guidance on building with the Blues Notecard: writing Notecard firmware, checking Notecard API requests, and searching the Blues documentation. " +
+	"When writing firmware, start with the 'firmware_entrypoint' tool, and validate every Notecard request you write with the 'api_validate' tool. Otherwise, use the 'docs_search' tool to search the Blues documentation. " +
+	"It pairs with the Notehub MCP server (https://mcp.notehub.io/mcp), which works with the user's own Notehub projects: finding a project's ProductUID, confirming a device's events are arriving, and managing devices, routes and environment variables. " +
+	"Use the two together when a task spans the device and the cloud, and if Notehub MCP isn't connected, suggest that the user add it."
+
+// newServer creates the MCP server and registers its tools.
+func newServer(logger *slog.Logger) *mcp.Server {
+	impl := &mcp.Implementation{
+		Name:       "Blues Expert MCP",
+		Title:      "Blues Expert",
+		Version:    serverVersion(),
+		WebsiteURL: "https://dev.blues.io/tools-and-sdks/generative-ai-tools/blues-expert-mcp/",
+	}
+	s := mcp.NewServer(impl, &mcp.ServerOptions{
+		Instructions: serverInstructions,
+		Logger:       logger,
+	})
+
+	mcp.AddTool(s, CreateFirmwareEntrypointTool(), lib.HandleFirmwareEntrypointTool)
+	mcp.AddTool(s, CreateFirmwareBestPracticesTool(), lib.HandleFirmwareBestPracticesTool)
+	mcp.AddTool(s, CreateAPIValidateTool(), lib.HandleAPIValidateTool)
+	mcp.AddTool(s, CreateAPIDocsTool(), lib.HandleAPIDocsTool)
+	mcp.AddTool(s, CreateDocsSearchTool(), lib.HandleDocsSearchTool)
+
+	return s
+}
+
 func main() {
 	flag.Parse()
 
@@ -178,30 +206,10 @@ func main() {
 	// are per-session lifecycle chatter)
 	sdkLogger := lib.NewSlogLogger(slog.LevelWarn)
 
-	// Create a new MCP server
-	impl := &mcp.Implementation{Name: "Blues Expert MCP", Version: serverVersion()}
-	opts := &mcp.ServerOptions{
-		Instructions: "This MCP server provides expert guidance on using the Blues Notecard & Notehub. When using this tool for developing firmware, use the 'firmware_entrypoint' tool to get started. Otherwise, use the 'docs_search' tool to search the Blues documentation.",
-		Logger:       sdkLogger,
-	}
-	s := mcp.NewServer(impl, opts)
+	s := newServer(sdkLogger)
 
 	// Send initial startup log
 	log.Info().Str("version", serverVersion()).Msg("Blues Expert MCP server starting...")
-
-	// Add tools
-	firmwareEntrypointTool := CreateFirmwareEntrypointTool()
-	firmwareBestPracticesTool := CreateFirmwareBestPracticesTool()
-	apiValidateTool := CreateAPIValidateTool()
-	apiDocsTool := CreateAPIDocsTool()
-	docsSearchTool := CreateDocsSearchTool()
-
-	// Add tool handlers
-	mcp.AddTool(s, firmwareEntrypointTool, lib.HandleFirmwareEntrypointTool)
-	mcp.AddTool(s, firmwareBestPracticesTool, lib.HandleFirmwareBestPracticesTool)
-	mcp.AddTool(s, apiValidateTool, lib.HandleAPIValidateTool)
-	mcp.AddTool(s, apiDocsTool, lib.HandleAPIDocsTool)
-	mcp.AddTool(s, docsSearchTool, lib.HandleDocsSearchTool)
 
 	// Get port from environment variable (AppRunner provides this)
 	port := os.Getenv("PORT")
