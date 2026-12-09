@@ -12,30 +12,33 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+// The tools' input schemas, with every field's description, are in
+// blues-expert/tools.go; these structs only map the JSON fields.
+
 // FirmwareEntrypointArgs defines the arguments for the firmware entrypoint tool
 type FirmwareEntrypointArgs struct {
-	Sdk string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: Arduino, C, Zephyr, Python, CircuitPython"`
+	Sdk string `json:"sdk"`
 }
 
 // FirmwareBestPracticesArgs defines the arguments for the firmware best practices tool
 type FirmwareBestPracticesArgs struct {
-	Sdk          string `json:"sdk" jsonschema:"The sdk to use for the firmware project. Must be one of: arduino, c, zephyr, python, circuitpython"`
-	DocumentType string `json:"document_type" jsonschema:"The type of documentation to retrieve (e.g., 'best_practices', 'templates', 'debugging', 'connectivity', 'power_management' ('sensors' is Arduino only))"`
+	Sdk          string `json:"sdk"`
+	DocumentType string `json:"document_type"`
 }
 
 // RequestValidateArgs defines the arguments for the notecard request validation tool
 type RequestValidateArgs struct {
-	Request string `json:"request" jsonschema:"The JSON string of the request to validate (e.g., '{\"req\":\"card.version\"}', '{\"req\":\"card.temp\",\"minutes\":60}')"`
+	Request string `json:"request"`
 }
 
 // GetAPIsArgs defines the arguments for the notecard API documentation tool
 type GetAPIsArgs struct {
-	API string `json:"api,omitempty" jsonschema:"The specific Notecard API to get documentation for (e.g., 'card.attn', 'card.version', 'hub.status', 'note.add')"`
+	API string `json:"api,omitempty"`
 }
 
 // SearchArgs defines the arguments for the notecard search tool
 type SearchArgs struct {
-	Query string `json:"query" jsonschema:"The search query or question to find relevant documentation (e.g., 'How can I use cellular and gps at the same time?', 'Notecard power consumption', 'Troubleshooting connectivity issues')"`
+	Query string `json:"query"`
 }
 
 //go:embed docs
