@@ -1,6 +1,6 @@
 # Getting Started
 
-note-python is the official Python library for communicating with the Notecard. This document covers note-python on CircuitPython, on a microcontroller such as the Blues Swan with a Notecarrier F. For Linux, macOS, or Windows, use `sdk: python` instead. For MicroPython, see [MicroPython](#micropython) below.
+note-python is the official Python library for communicating with the Notecard. This document covers note-python on CircuitPython, on a microcontroller such as the Blues Swan. For Linux, macOS, or Windows, use `sdk: python` instead. For MicroPython, see [MicroPython](#micropython) below.
 
 Use this document to orient yourself, then follow the [Recommended Workflow](#recommended-workflow) below, pulling in detailed guidance from the `firmware_best_practices` tool (pass `sdk: circuitpython`) as each step calls for it.
 
@@ -9,9 +9,9 @@ Use this document to orient yourself, then follow the [Recommended Workflow](#re
 Collect the following from the user BEFORE writing any code. Do not guess these — ask if they are not already known.
 
 - **REQUIRED: ProductUID.** The `com.company.name:product` identifier that binds the device to a Notehub project. Without it, the program will run but data will never reach Notehub. If the user does not have one, guide them to claim one at [notehub.io](https://notehub.io) (see [Finding a ProductUID](https://dev.blues.io/notehub/notehub-walkthrough/#finding-a-productuid)) before proceeding. Never make one up.
-- **Board and Notecarrier.** Which CircuitPython board (for example, a Swan) and which Notecarrier. On a Notecarrier F, the Notecard and the Feather share I2C, and nothing else is connected for requests (see [Swan With a Notecarrier F](#swan-with-a-notecarrier-f)). With other wiring, ask which pins the Notecard is on.
+- **Board and carrier.** Which CircuitPython board (for example, a Swan), and how the Notecard is connected to it: which Notecarrier or other carrier board, or wired by hand. A Notecarrier F is the most common choice for a Feather board such as the Swan, but don't assume it. What the carrier connects decides the pins in every example (see [Connecting the Notecard](#connecting-the-notecard)).
 - **CircuitPython version.** Read the first line of `boot_out.txt` on the `CIRCUITPY` drive. Library bundles and `.mpy` files must match the major version.
-- **`ATTN`.** Whether the Notecard's `ATTN` pin is wired to a board pin, and which one. The Notecarrier F doesn't connect it.
+- **`ATTN`.** Whether the Notecard's `ATTN` pin is wired to a board pin, and which one. Some carriers, such as the Notecarrier F, don't connect it to the board.
 - **Existing code.** Whether the board already has a `code.py`. Add to it rather than replacing it.
 - **Sensors and data.** What the user wants to measure, and the specific sensor parts.
 - **Sync cadence.** How often data must reach Notehub, and how quickly the device must act on commands or environment variable changes sent from Notehub. Also ask whether the device is battery-powered. Together these determine the `hub.set` `mode` and sync intervals: `voutbound`/`vinbound` for battery-powered devices, otherwise `outbound`/`inbound`.
@@ -28,15 +28,22 @@ The `.py` files use about 30 KB of RAM once imported, which is fine on a Swan (o
 
 Install sensor drivers from the [CircuitPython library bundle](https://circuitpython.org/libraries) for the board's CircuitPython version, with `circup install <library>` or by copying them into `lib`.
 
-## Swan With a Notecarrier F
+## Connecting the Notecard
 
-The Notecarrier F connects the Notecard's I2C to the Feather's `SCL` and `SDA`, which on a Swan running CircuitPython is `board.I2C()`. The Notecard answers at address `0x17`. Sensors on the Notecarrier F's Qwiic connectors share the same bus.
+These docs use I2C. Whatever the carrier, the Notecard's `SDA` and `SCL` must reach the board's I2C pins, with a shared ground and pull-up resistors on both lines; on most CircuitPython boards, those pins are `board.I2C()`. The Notecard answers at address `0x17`, and sensors on the same bus share it. Two other connections are optional:
 
-Nothing else is connected for requests:
+- **`ATTN`**, to a free board pin, to receive inbound data without polling (see `connectivity`).
+- **`ATTN` to the board's enable pin**, so the Notecard can switch the board's power off and on (see `power_management`).
 
-- **`ATTN`** isn't wired to the Feather. To use it, wire the Notecard's `ATTN` header pin to a free board pin, such as `D5` (see `connectivity`).
+For a carrier other than the Notecarrier F, use `docs_search` for its datasheet to find which of these it connects, and where. If the user wired the Notecard by hand, ask which board pins they used.
+
+### On a Notecarrier F
+
+The Notecarrier F connects the Notecard's I2C to the Feather's `SCL` and `SDA`, and its Qwiic connectors share the same bus. Nothing else is connected for requests:
+
+- **`ATTN`** isn't wired to the Feather. To use it, wire the Notecard's `ATTN` header pin to a free board pin with a jumper, such as `D5` (see `connectivity`).
 - **Serial.** The Notecard's main serial port is only on its header. On Notecarrier F v1.3, the `AUX` switch in the `DFU` position connects the Feather's `RX`/`TX` to the Notecard's `AUX` pins for Notecard Outboard Firmware Update. Use I2C.
-- **`FEATHER_EN`** in the `N_ATTN` position lets the Notecard switch the Feather's power off and on (see `power_management`). Leave it `ON` until the application works.
+- **`FEATHER_EN`** in the `N_ATTN` position connects `ATTN` to the Feather's enable pin, so the Notecard can switch the Feather's power off and on (see `power_management`). Leave it `ON` until the application works.
 
 ## The CircuitPython Environment
 

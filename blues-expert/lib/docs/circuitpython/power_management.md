@@ -4,14 +4,19 @@ Only start this after the application is confirmed working.
 
 The shared section below covers the Notecard side: `card.attn` `sleep`, saving state while the host sleeps, and the Notecard's own configuration. This section covers the host side on CircuitPython.
 
-## Power Gating on a Notecarrier F
+## Power Gating
 
-On a Notecarrier F, the Notecard can switch the Feather's power off and on. Set the `FEATHER_EN` switch on the back of the Notecarrier to `N_ATTN`: then the Notecard's `ATTN` pin drives the Feather's enable pin, and while `ATTN` is low after a `card.attn` `sleep` request, the board is fully off. When `seconds` have passed (or another wake condition in `mode` occurs), the Notecard turns the board back on, and CircuitPython starts `code.py` from the top.
+The Notecard can switch the board's power off and on when its `ATTN` pin drives the board's enable pin (`EN` on a Feather board such as the Swan). Then, while `ATTN` is low after a `card.attn` `sleep` request, the board is fully off. Ask the user how their carrier connects `ATTN`, and check the shared section's table before wiring it:
+
+- **Notecarrier F:** set the `FEATHER_EN` switch on the back of the Notecarrier to `N_ATTN`. `ON` keeps the board powered.
+- **Other carriers, or wiring by hand:** connect `ATTN` to the board's enable pin, as the shared section describes. The board must be on its own power rail, not the one the Notecard's I/O uses.
+
+When `seconds` have passed (or another wake condition in `mode` occurs), the Notecard turns the board back on, and CircuitPython starts `code.py` from the top.
 
 Add `sleep_with_state()` and `restore_state()` from the shared section below to `notecard_app.py`. This `code.py` takes one reading on each wake, then sleeps:
 
 ```python
-"""Doc example: code.py for a Swan whose power the Notecard switches (Notecarrier F, FEATHER_EN at N_ATTN)."""
+"""Doc example: code.py for a board whose power the Notecard switches with ATTN."""
 import time
 
 import board
@@ -52,7 +57,8 @@ def main():
         print("Sleep not accepted, retrying")
         time.sleep(5)
     # The Notecard cuts the power here. The program only gets this far if
-    # FEATHER_EN isn't at N_ATTN: then wait, and start again as if woken.
+    # ATTN isn't switching the board's power (on a Notecarrier F, FEATHER_EN
+    # at ON): then wait, and start again as if woken.
     time.sleep(SLEEP_SECONDS)
     supervisor.reload()
 
@@ -68,15 +74,15 @@ except Exception as e:  # anything unexpected: start the program again
 Notes:
 
 - The program runs once per wake, from the top. A Swan is back on about 2 seconds after the Notecard restores its power, and queues its reading soon after.
-- With `FEATHER_EN` at `ON`, the same program waits `SLEEP_SECONDS` itself and starts again, so it can be developed and debugged with the board on USB before switching to `N_ATTN`.
-- While the board is off, its USB disappears: the `CIRCUITPY` drive and the console are gone, so new code can't be copied to it. Set `FEATHER_EN` to `ON` to update the board, then back to `N_ATTN`.
-- Test power gating with the board's own USB unplugged, and the Notecarrier powered from its LiPo battery or its own USB connector.
+- If `ATTN` isn't switching the board's power (on a Notecarrier F, `FEATHER_EN` at `ON`), the same program waits `SLEEP_SECONDS` itself and starts again. Develop and debug it that way, with the board on USB, before connecting `ATTN` to the enable pin.
+- While the board is off, its USB disappears: the `CIRCUITPY` drive and the console are gone, so new code can't be copied to it. To update the board, disconnect `ATTN` from the enable pin first (on a Notecarrier F, set `FEATHER_EN` to `ON`), then reconnect it.
+- Test power gating with the board's own USB unplugged, and the carrier powered from its battery or its own power input.
 - With power gating, the board's own power draw while asleep is zero, so CircuitPython's sleep modes (the `alarm` module) aren't needed.
 - Remove `"sync": True` from `add_reading()` and set `SLEEP_SECONDS` to the user's sample interval. Each wake with `"sync": True` makes the Notecard connect, which costs far more power than the board's few seconds awake.
 
 ## Deep Sleep Without Power Gating
 
-On a Swan, `ATTN` can't wake the board from CircuitPython's deep sleep: only pin `PA00` can, and on the Swan that pin isn't on a header. Use power gating on a Notecarrier F instead.
+On a Swan, `ATTN` can't wake the board from CircuitPython's deep sleep: only pin `PA00` can, and on the Swan that pin isn't on a header. Use power gating instead.
 
 On other boards, check the board's CircuitPython documentation for which pins `alarm.pin.PinAlarm` can wake it from deep sleep, before wiring `ATTN` to one of them. While the board is connected to a computer over USB, CircuitPython only simulates deep sleep and stays powered, so measure power use on battery.
 

@@ -4,7 +4,7 @@ The Notecard-side guidance and the Notecard module's functions are in the shared
 
 ## Wiring ATTN
 
-The Notecarrier F doesn't connect the Notecard's `ATTN` pin to the Feather. Wire the Notecarrier's `ATTN` header pin to a free board pin with a jumper. The examples use `D5`. ALWAYS ask the user which pin they used.
+ALWAYS ask the user whether the Notecard's `ATTN` pin reaches a board pin, and which one; the examples use `D5`. Some carriers don't connect it: on a Notecarrier F, wire the Notecarrier's `ATTN` header pin to a free board pin with a jumper. Use any pin CircuitPython can read as a digital input.
 
 ## ATTN by Polling the Pin
 
@@ -13,7 +13,7 @@ CircuitPython has no interrupt handlers, so the main loop reads the `ATTN` pin i
 Add `arm_attn()`, `rearm_attn()`, `drain_inbound()`, and `handle_attn()` from the shared section below to `notecard_app.py`. This `code.py` replaces the one in `best_practices`:
 
 ```python
-"""Doc example: code.py with ATTN on a Swan and Notecarrier F (ATTN wired to D5)."""
+"""Doc example: code.py with the Notecard's ATTN pin wired to D5."""
 import time
 
 import board
