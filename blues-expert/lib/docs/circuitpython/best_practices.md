@@ -14,6 +14,7 @@ The shared section below covers sending requests and checking their replies, and
 
 This `code.py` opens the Notecard on the board's I2C bus (`board.I2C()`: on a Notecarrier F, the Feather's `SCL` and `SDA`), configures it, then queues a reading every minute. It uses `notecard_app.py` from the shared section below.
 
+<!-- sample: circuitpython/basic code.py -->
 ```python
 """Doc example: code.py with the Notecard on the board's I2C bus."""
 import time

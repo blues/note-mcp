@@ -46,6 +46,9 @@ Put every Notecard request in one module, `notecard_app.py`, whose functions tak
 
 This module configures the Notecard, defines the Notefile's template, reads the Notecard's temperature and voltage, and adds a Note. It runs unchanged on every platform; each SDK document shows how to open the Notecard and call it from the main program:
 
+<!-- sample: python/basic notecard_app.py -->
+<!-- sample: python/usb notecard_app.py -->
+<!-- sample: circuitpython/basic notecard_app.py -->
 ```python
 """Notecard functions for this project.
 

@@ -93,6 +93,8 @@ If you expose a local server through a tunnel (e.g. ngrok), set `MCP_DISABLE_LOC
 make test
 ```
 
+The tests download the Notecard API schema, so they need network access the first time (it's cached for 24 hours).
+
 To try the tools by hand, start the server, then run the MCP Inspector in another terminal. It connects to `http://localhost:8080/expert/mcp`, as set in `mcp.json`:
 
 ```bash
@@ -106,6 +108,34 @@ make inspect-blues-expert
 - `docs/<sdk>/` holds each SDK's documents: `index.md` is the entrypoint, and every other file is a `document_type`.
 - `docs/common/` holds Notecard-side guidance written against note-c's C API, shared by `c` and `zephyr`. `docs/python-common/` holds the note-python guidance shared by `python` and `circuitpython`. The mapping is `commonDocDirs` in `blues-expert/lib/handlers.go`. For these SDKs, `firmware_best_practices` returns the SDK's document followed by the shared one.
 - Arduino doesn't use a shared folder, so much of its Notecard-side text (templates, connectivity, ATTN, sync) is duplicated between `docs/arduino/` and `docs/common/`. When you fix one copy, check the other.
+
+### Checks on the firmware docs
+
+Two checks keep the code in the firmware docs correct. Both use the latest releases of the Notecard API schema and the libraries, so they can also fail when one of those changes.
+
+**Notecard requests.** `make test` checks every Notecard request in the docs against the Notecard API schema, the one `api_validate` uses: requests written as JSON, and requests built in C, Arduino or Python code (`blues-expert/lib/docs_requests_test.go`).
+
+**Samples that build.** A code block with a sample marker on the line above it is built in CI:
+
+````markdown
+<!-- sample: zephyr/basic src/main.c -->
+```c
+#include <zephyr/kernel.h>
+...
+```
+````
+
+The marker says the block is the file `src/main.c` of the sample `zephyr/basic`. The blocks marked with the same sample name build together, and the part of the name before the slash is the toolchain: `arduino`, `c`, `zephyr`, `python` or `circuitpython`. A block that belongs to several samples has one marker line for each. The tools strip the markers, so a model never sees them.
+
+To add a sample, mark its blocks; `tools/samples/build.sh` builds every sample of a toolchain it finds. Mark only complete files, since a fragment can't build on its own.
+
+```bash
+make samples TOOLCHAINS="c python circuitpython"   # or arduino, zephyr
+```
+
+The script's header lists what each toolchain needs installed. It extracts the samples to `build/samples/` and keeps fetched sources in `build/deps/`. The `arduino` samples build for the Swan and the Cygnet, `zephyr` for the Swan, and `c` compiles against the STM32L4 HAL headers without linking. The Python samples are checked for syntax and undefined names, not run.
+
+`.github/workflows/samples.yml` runs these builds on pull requests that change the docs, and weekly, to catch a library release the docs no longer match.
 
 ### Container
 

@@ -13,6 +13,7 @@ The shared section below covers sending requests and checking their replies, and
 
 This `main.py` opens the Notecard on I2C bus 1 (a Notecarrier Pi, or other I2C wiring), configures it, then queues a reading every minute. It uses `notecard_app.py` from the shared section below.
 
+<!-- sample: python/basic main.py -->
 ```python
 """Doc example: main program with the Notecard on I2C (Raspberry Pi)."""
 import time
@@ -85,6 +86,7 @@ Over serial, the first request after a Notecard restart can take about 30 second
 
 A Notecard connected over USB is a serial port at any baud rate. Unlike I2C and a Pi's UART, a USB port disappears when the cable is unplugged or the Notecard loses power, and the open port stays broken even after the Notecard comes back: every request fails until the program opens the port again. Reopen it when a reading fails:
 
+<!-- sample: python/usb main.py -->
 ```python
 """Doc example: main loop with the Notecard on USB (Mac, PC, or Pi)."""
 import time

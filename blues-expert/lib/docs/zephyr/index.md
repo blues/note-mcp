@@ -30,6 +30,7 @@ done
 
 To start a new workspace, save this as `west.yml` in the application's directory, with those tags as the two `revision` values, and run `west init -l <app-dir>`:
 
+<!-- sample: zephyr/basic west.yml -->
 ```yaml
 manifest:
   projects:

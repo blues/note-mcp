@@ -1,0 +1,138 @@
+name: Build Doc Samples
+
+# Builds the code samples marked in the firmware docs (see
+# blues-expert/lib/samples.go), so an example an agent copies from a document
+# is one that compiles. tools/samples/build.sh does the building; this
+# workflow only installs each toolchain.
+#
+# The samples build against the latest release of each library, as the docs
+# tell agents to, so a run can fail because note-c, note-arduino, note-zephyr
+# or Zephyr released something the docs don't match yet. The weekly run is
+# there to catch that when nobody is changing the docs.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - blues-expert/lib/docs/**
+      - blues-expert/lib/samples.go
+      - blues-expert/cmd/extract-samples/**
+      - tools/samples/**
+      - .github/workflows/samples.yml
+  push:
+    branches: [main]
+    paths:
+      - blues-expert/lib/docs/**
+      - blues-expert/lib/samples.go
+      - blues-expert/cmd/extract-samples/**
+      - tools/samples/**
+      - .github/workflows/samples.yml
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  arduino:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+
+      - name: Set up arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install the STM32 core and the libraries the sketches use
+        env:
+          STM32_INDEX: https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+        run: |
+          arduino-cli core update-index --additional-urls "$STM32_INDEX"
+          arduino-cli core install STMicroelectronics:stm32 --additional-urls "$STM32_INDEX"
+          arduino-cli lib install "Blues Wireless Notecard" "STM32duino Low Power"
+
+      - name: Build the Arduino samples
+        run: tools/samples/build.sh arduino
+
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+
+      - name: Install the Arm GCC toolchain
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Build the C samples
+        run: tools/samples/build.sh c
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Check the Python and CircuitPython samples
+        run: tools/samples/build.sh python circuitpython
+
+  zephyr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Puts the sample application, with the docs' west.yml pinned to the
+      # latest Zephyr and note-zephyr releases, in build/deps/zephyr/app.
+      - name: Prepare the Zephyr workspace
+        run: tools/samples/build.sh --prepare zephyr
+
+      # Creates the west workspace from that manifest and installs the SDK.
+      - name: Set up Zephyr
+        uses: zephyrproject-rtos/action-zephyr-setup@v1
+        with:
+          base-path: build/deps/zephyr
+          app-path: app
+          toolchains: arm-zephyr-eabi
+
+      - name: Build the Zephyr samples
+        run: tools/samples/build.sh zephyr

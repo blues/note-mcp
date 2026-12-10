@@ -1,0 +1,3 @@
+# Fetched sources and build output of tools/samples/build.sh (about 2 GB once
+# the Zephyr workspace is there), which no image needs.
+build/
