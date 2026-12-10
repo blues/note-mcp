@@ -34,3 +34,9 @@ jobs:
 
       - name: Run go vet
         run: go vet ./...
+
+      # The docs tests download the Notecard API schema from the latest
+      # notecard-schema release, so a failure here can come from a new schema
+      # release as well as from this change.
+      - name: Run tests
+        run: go test ./...
