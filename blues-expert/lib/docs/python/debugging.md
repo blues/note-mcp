@@ -31,6 +31,7 @@ If `import notecard` fails with `No module named 'periphery'`, install `python-p
 
 The Raspberry Pi 4 and earlier have an I2C hardware bug with clock stretching, which the Notecard can use, so I2C can fail intermittently even when `i2cdetect` finds the Notecard (see `firmware_entrypoint`). Run this check once the Notecard answers over I2C, on any Raspberry Pi model. Stop the main program first: two programs using the Notecard at once corrupt each other's transfers, which looks like a bus problem.
 
+<!-- sample: python/i2c_check i2c_check.py -->
 ```python
 """Doc example: check that I2C to the Notecard is reliable on this host."""
 import contextlib

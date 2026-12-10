@@ -24,6 +24,7 @@ This example configures the Notecard, defines a template, and adds a Note with t
 
 `CMakeLists.txt`:
 
+<!-- sample: zephyr/basic CMakeLists.txt -->
 ```cmake
 cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
@@ -34,6 +35,7 @@ target_sources(app PRIVATE src/main.c src/notecard.c)
 
 `prj.conf`:
 
+<!-- sample: zephyr/basic prj.conf -->
 ```ini
 CONFIG_BLUES_NOTECARD=y
 CONFIG_BLUES_NOTEHUB_PRODUCT_UID="" # Ask the user for their ProductUID
@@ -44,6 +46,7 @@ CONFIG_BLUES_NOTECARD_LOGGING=y
 
 `boards/swan_r5.overlay`, for a Blues Swan with the Notecard on its Feather I2C bus. For another board, name the file `boards/<board>.overlay` and use that board's I2C node label (see `firmware_entrypoint`):
 
+<!-- sample: zephyr/basic boards/swan_r5.overlay -->
 ```dts
 &feather_i2c {
 	status = "okay";
@@ -58,6 +61,7 @@ CONFIG_BLUES_NOTECARD_LOGGING=y
 
 `src/notecard.h`:
 
+<!-- sample: zephyr/basic src/notecard.h -->
 ```c
 /***************************************************************************
   notecard - Notecard functionality for <PROJECT_NAME>
@@ -90,6 +94,7 @@ bool notecard_add_reading(const double *celsius, const double *volts);
 
 `src/notecard.c`:
 
+<!-- sample: zephyr/basic src/notecard.c -->
 ```c
 /***************************************************************************
   notecard - Notecard functionality for <PROJECT_NAME>
@@ -203,6 +208,7 @@ bool notecard_add_reading(const double *celsius, const double *volts)
 
 `src/main.c`:
 
+<!-- sample: zephyr/basic src/main.c -->
 ```c
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>

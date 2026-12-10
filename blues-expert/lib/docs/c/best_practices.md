@@ -32,6 +32,7 @@ In CubeMX, set the debug UART to 115200 baud and a word length of 8 bits. CubeMX
 
 `notecard_platform.h`:
 
+<!-- sample: c/basic notecard_platform.h -->
 ```c
 /***************************************************************************
   notecard_platform - note-c hooks for <PROJECT_NAME> (STM32 HAL)
@@ -58,6 +59,7 @@ void notecard_platform_init(I2C_HandleTypeDef *i2c, UART_HandleTypeDef *debugUar
 
 `notecard_platform.c`:
 
+<!-- sample: c/basic notecard_platform.c -->
 ```c
 /***************************************************************************
   notecard_platform - note-c hooks for <PROJECT_NAME> (STM32 HAL)
@@ -155,6 +157,7 @@ void notecard_platform_init(I2C_HandleTypeDef *i2c, UART_HandleTypeDef *debugUar
 
 `notecard.h`:
 
+<!-- sample: c/basic notecard.h -->
 ```c
 /***************************************************************************
   notecard - Notecard functionality for <PROJECT_NAME>
@@ -188,6 +191,7 @@ bool notecard_add_reading(const double *celsius, const double *volts);
 
 `notecard.c`:
 
+<!-- sample: c/basic notecard.c -->
 ```c
 /***************************************************************************
   notecard - Notecard functionality for <PROJECT_NAME>

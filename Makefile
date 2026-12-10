@@ -1,6 +1,6 @@
 # Makefile for note-mcp project
 
-.PHONY: all clean build test blues-expert inspect-blues-expert help docs docs-blues-expert fmt vet develop
+.PHONY: all clean build test samples blues-expert inspect-blues-expert help docs docs-blues-expert fmt vet develop
 
 # Go build flags
 GO=go
@@ -48,6 +48,13 @@ docs-blues-expert: ## Generate Go documentation for blues-expert package
 test: ## Run tests for all packages
 	@echo "Running tests..."
 	$(GO) test ./... -v
+
+# The toolchains whose samples `make samples` builds; each needs its tools
+# installed (see tools/samples/build.sh).
+TOOLCHAINS=arduino c python circuitpython zephyr
+
+samples: ## Build the code samples in the firmware docs (e.g. make samples TOOLCHAINS="c python")
+	tools/samples/build.sh $(TOOLCHAINS)
 
 clean: ## Clean build artifacts and generated docs
 	@echo "Cleaning build artifacts..."

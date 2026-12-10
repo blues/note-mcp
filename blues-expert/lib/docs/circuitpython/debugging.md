@@ -13,6 +13,7 @@ note-python's request/response log, `request()`'s failure messages, and the prog
 
 If opening the Notecard fails with `Failed to reset Notecard.`, nothing at address `0x17` answered like a Notecard. Run this as `code.py` to list the addresses on the bus:
 
+<!-- sample: circuitpython/i2c_scan code.py -->
 ```python
 """Doc example: list the devices on the board's I2C bus."""
 import board

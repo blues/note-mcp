@@ -12,6 +12,7 @@ CircuitPython has no interrupt handlers, so the main loop reads the `ATTN` pin i
 
 Add `arm_attn()`, `rearm_attn()`, `drain_inbound()`, and `handle_attn()` from the shared section below to `notecard_app.py`. This `code.py` replaces the one in `best_practices`:
 
+<!-- sample: circuitpython/attn code.py -->
 ```python
 """Doc example: code.py with the Notecard's ATTN pin wired to D5."""
 import time

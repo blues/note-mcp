@@ -29,6 +29,7 @@ You will need to know the following before starting:
 - OPTIONAL: The Notecard's debug port. This is the serial port that the Arduino Debug Monitor is connected to.
 - REQUIRED (if not using serial): The Notecard's I2C pins. This is the I2C pins that the Notecard is connected to.
 
+<!-- sample: arduino/basic basic.ino -->
 ```cpp
 // This example does the same function as the "basic" example, but demonstrates
 // how easy it is to use the Notecard libraries to construct JSON commands and

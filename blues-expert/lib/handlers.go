@@ -74,7 +74,7 @@ func HandleFirmwareEntrypointTool(ctx context.Context, request *mcp.CallToolRequ
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: string(docContent)},
+			&mcp.TextContent{Text: stripSampleMarkers(string(docContent))},
 		},
 	}, nil, nil
 }
@@ -171,7 +171,7 @@ func readBestPracticesDoc(sdk, docType string) (string, bool) {
 	if len(parts) == 0 {
 		return "", false
 	}
-	return strings.Join(parts, "\n\n") + "\n", true
+	return stripSampleMarkers(strings.Join(parts, "\n\n") + "\n"), true
 }
 
 // bestPracticesDocTypes lists the document types available for an SDK.

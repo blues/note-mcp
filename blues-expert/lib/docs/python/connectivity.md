@@ -14,6 +14,7 @@ On a Notecarrier Pi, turn the `ATTN` switch `ON`, which connects `ATTN` to GPIO6
 
 Add `arm_attn()`, `rearm_attn()`, `drain_inbound()`, and `handle_attn()` from the shared section below to `notecard_app.py`. Then the main loop waits for an `ATTN` edge between readings, rather than sleeping, so it needs no thread or interrupt handler. This `main.py` replaces the one in `best_practices`:
 
+<!-- sample: python/attn main.py -->
 ```python
 """Doc example: main program with ATTN on a Raspberry Pi (Notecarrier Pi: GPIO6)."""
 import time

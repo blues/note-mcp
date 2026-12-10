@@ -18,6 +18,8 @@ ALWAYS:
 
 For a battery-powered device, a typical low-power configuration uses `periodic` mode with voltage-variable intervals, and tells the Notecard the battery type with `card.voltage` so it can classify the voltage as `usb`, `high`, `normal`, `low`, or `dead`. Both examples below use this `configureNotecard()` function, which returns whether the Notecard confirmed the configuration:
 
+<!-- sample: arduino/power_gating configure.ino -->
+<!-- sample: arduino/deep_sleep configure.ino -->
 ```cpp
 // Send the Notecard configuration, and return whether the Notecard confirmed it.
 static bool configureNotecard()
@@ -61,6 +63,7 @@ During development, the host cannot be flashed while `ATTN` is holding it off. T
 
 If the host must keep its state in RAM instead, use the [deep sleep](#deep-sleep-with-attn-wake-notecarrier-cx) pattern, or the host's own low-power modes. On the Cygnet, call `Serial.end()` on USB serial before entering a low-power mode, or the device will hang.
 
+<!-- sample: arduino/power_gating power_gating.ino -->
 ```cpp
 // This tutorial requires a Notecarrier-F (or equivalently-wired carrier board)
 // designed enable the Notecard's ATTN pin to control a host MCU's power supply.
@@ -280,9 +283,17 @@ Requirements:
 - **Timekeeping:** `millis()` stops counting in STOP2, so it measures awake time only. For wall-clock time, ask the Notecard (`card.time`).
 - **Uploading:** the default upload method can't connect while the host is in STOP2. Use `upload_method=swdMethod`, which connects under reset (see step 5 of the Recommended Workflow in the `firmware_entrypoint` document).
 
+<!-- sample: arduino/deep_sleep deep_sleep.ino -->
 ```cpp
 #include <Notecard.h>
 #include <STM32LowPower.h>
+
+// This is the unique Product Identifier for your device, used by
+// configureNotecard().
+#ifndef PRODUCT_UID
+#define PRODUCT_UID "" // "com.my-company.my-name:my-project"
+#endif
+#define myProductID PRODUCT_UID
 
 // Host pin the Notecard's ATTN line is jumpered to.
 #define ATTN_PIN D5

@@ -15,6 +15,7 @@ When `seconds` have passed (or another wake condition in `mode` occurs), the Not
 
 Add `sleep_with_state()` and `restore_state()` from the shared section below to `notecard_app.py`. This `code.py` takes one reading on each wake, then sleeps:
 
+<!-- sample: circuitpython/power_gating code.py -->
 ```python
 """Doc example: code.py for a board whose power the Notecard switches with ATTN."""
 import time
