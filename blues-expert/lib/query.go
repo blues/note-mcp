@@ -225,30 +225,33 @@ func SearchNotecardDocs(ctx context.Context, query string) (*mcp.CallToolResult,
 	}, nil
 }
 
-// cleanContent cleans up and formats the content from search results
+// maxContentChars caps the text of each search result. Ragpi chunks are about
+// 800 tokens, so this nearly always passes a whole chunk through; it only guards
+// against an unusually long one. It matches the cap in notehub-mcp's docs_search.
+const maxContentChars = 4000
+
+// truncatedNote ends a result that was cut, so a partial passage doesn't read
+// as the complete answer.
+const truncatedNote = "\n\n[Truncated: this passage continues at the source URL.]"
+
+var (
+	trailingSpaceRE = regexp.MustCompile(`[ \t]+\n`)
+	extraNewlinesRE = regexp.MustCompile(`\n{3,}`)
+)
+
+// cleanContent tidies a search result's text without changing its structure.
+// Line breaks are kept so tables, lists and code blocks stay readable: a table
+// flattened onto one line is hard for a model to read. The whole chunk is kept
+// up to maxContentChars, because the answer is often past the first few
+// sentences, such as one row of a long table.
 func cleanContent(content string) string {
-	// Remove excessive whitespace and normalize line breaks
-	content = regexp.MustCompile(`\s+`).ReplaceAllString(content, " ")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	content = trailingSpaceRE.ReplaceAllString(content, "\n")
+	content = extraNewlinesRE.ReplaceAllString(content, "\n\n")
 	content = strings.TrimSpace(content)
 
-	// Split into sentences for better readability
-	sentences := regexp.MustCompile(`[.!?]\s+`).Split(content, -1)
-
-	// Limit to first few sentences if content is very long
-	if len(sentences) > 8 {
-		sentences = sentences[:8]
-		content = strings.Join(sentences, ". ") + "..."
-	} else {
-		content = strings.Join(sentences, ". ")
-	}
-
-	// Clean up any remaining formatting issues
-	content = strings.ReplaceAll(content, "  ", " ")
-	content = strings.ReplaceAll(content, " .", ".")
-
-	// Ensure content doesn't end abruptly
-	if !strings.HasSuffix(content, ".") && !strings.HasSuffix(content, "...") {
-		content += "."
+	if runes := []rune(content); len(runes) > maxContentChars {
+		content = strings.TrimSpace(string(runes[:maxContentChars])) + truncatedNote
 	}
 
 	return content
